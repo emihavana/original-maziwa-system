@@ -1,0 +1,29 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+/vendor/
+/node_modules/
+
+# Logs and PHP errors
+*.log
+error_log
+php_errors.log
+
+# Uploads / user-generated files (remove this line if you want them in Git)
+/uploads/
+
+# Editor and OS files
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Backups and temp files
+*.bak
+*.sql
+*.zip
+/tmp/
