@@ -592,34 +592,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // Update milk collection
-    elseif (isset($_POST['update_milk'])) {
-        $collection_id = intval($_POST['collection_id'] ?? 0);
-        $qty = floatval($_POST['qty'] ?? 0);
-
-        if ($qty <= 0 || $collection_id <= 0) {
-            $_SESSION['message'] = "Quantity must be greater than 0 and valid collection ID!";
-            $_SESSION['message_type'] = "error";
-        } else {
-            $sql = "UPDATE milk_collections SET qty = ? WHERE id = ?";
-            $stmt = $conn->prepare($sql);
-            if ($stmt) {
-                $stmt->bind_param("di", $qty, $collection_id);
-
-                if ($stmt->execute()) {
-                    $_SESSION['message'] = "Milk quantity updated successfully!";
-                    $_SESSION['message_type'] = "success";
-                } else {
-                    $_SESSION['message'] = "Error updating milk quantity!";
-                    $_SESSION['message_type'] = "error";
-                }
-                $stmt->close();
-            } else {
-                $_SESSION['message'] = "Error preparing query!";
-                $_SESSION['message_type'] = "error";
-            }
-        }
-    }
+    
+    
 
     // Add milk sale - MODIFIED to prevent duplicate per day and allow update
     elseif (isset($_POST['add_sale'])) {

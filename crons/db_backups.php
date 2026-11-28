@@ -170,7 +170,7 @@ function dumpDatabase($conn, $dbname, $path) {
     return ['tables' => count($tables), 'rows' => $total_rows];
 }
 
-// Zips the .sql file (or gzips it if the zip extension is missing). Deletes the plain .sql afterwards.
+// Zips the .sql file (or gzips it if the zip extension is missing). Deletes the plain .sql afterwards. also use password for encryption
 function packBackup($sqlPath) {
     if (class_exists('ZipArchive')) {
         $zipPath = preg_replace('/\.sql$/', '.zip', $sqlPath);
@@ -180,11 +180,19 @@ function packBackup($sqlPath) {
         }
         $zip->addFile($sqlPath, basename($sqlPath));
         if (ZIP_PASSWORD !== '') {
-            $zip->setEncryptionName(basename($sqlPath), ZipArchive::EM_AES_256, ZIP_PASSWORD);
+            if (!$zip->setEncryptionName(basename($sqlPath), ZipArchive::EM_AES_256, ZIP_PASSWORD)) {
+                $zip->close();
+                if (file_exists($zipPath)) unlink($zipPath);
+                throw new RuntimeException("Zip encryption not supported on this server");
+            }
         }
         if (!$zip->close()) throw new RuntimeException("Zip could not be saved");
         unlink($sqlPath);
         return $zipPath;
+    }
+
+    if (ZIP_PASSWORD !== '') {
+        throw new RuntimeException("ZipArchive missing, cannot encrypt the backup");
     }
 
     $gzPath = $sqlPath . '.gz';
