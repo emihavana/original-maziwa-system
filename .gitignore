@@ -9,6 +9,7 @@
 
 # Logs and PHP errors
 *.log
+*.lock
 error_log
 php_errors.log
 
