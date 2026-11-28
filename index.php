@@ -2537,8 +2537,13 @@ if ($current_tab == 'debts') {
                                     </span>
                                 </td>
                                 <td>
-                                    <span class="price-value">KES
-                                        <?php echo number_format($route_price, 2); ?></span>
+                                    <span class="price-value">
+                                        <?php if ($route_price === null): ?>
+                                        <span style="color:#999;">Not set</span>
+                                        <?php else: ?>
+                                        KES <?php echo number_format((float)$route_price, 2); ?>
+                                        <?php endif; ?>
+                                    </span>
                                 </td>
                                 <td>
                                     <div class="action-buttons">
@@ -2564,7 +2569,6 @@ if ($current_tab == 'debts') {
                     <?php endif; ?>
                 </div>
             </div>
-
             <!-- Sales Tab -->
             <div id="salesTab" class="tab-content <?php echo $current_tab == 'sales' ? 'active' : ''; ?>">
                 <div class="card-header">
@@ -2606,6 +2610,7 @@ if ($current_tab == 'debts') {
                                                 $collection_stmt->close();
                                             }
                                             $difference = $collected - $sale['qty'];
+                                            $unsold = max(0, $difference); // Only show positive unsold milk
                                             $total_amount = $sale['qty'] * $sale['sale_price_per_liter'];
                                         ?>
                                 <tr>
@@ -2617,11 +2622,16 @@ if ($current_tab == 'debts') {
                                     <td>
                                         <?php if ($difference <= 0): ?>
                                         <span class="status-badge status-active">
-                                            <i class="fas fa-check"></i> All Sold
+                                            <i class="fas fa-check-circle"></i> All Sold
+                                            <?php if ($difference < 0): ?>
+                                            <small>(Sold <?php echo number_format(abs($difference), 2); ?>L more than
+                                                collected)</small>
+                                            <?php endif; ?>
                                         </span>
                                         <?php else: ?>
                                         <span class="status-badge status-warning">
-                                            <i class="fas fa-exclamation-triangle"></i> Spillage/Rejection
+                                            <i class="fas fa-exclamation-triangle"></i>
+                                            <?php echo number_format($unsold, 2); ?>L Unsold
                                         </span>
                                         <?php endif; ?>
                                     </td>

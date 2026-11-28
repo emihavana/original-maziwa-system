@@ -1,11 +1,5 @@
 <?php
 // auth.php - Authentication and Authorization Module
-
-// Set basic session security (but don't break existing sessions)
-ini_set('session.cookie_httponly', 1);
-ini_set('session.use_strict_mode', 1);
-ini_set('session.use_only_cookies', 1);
-
 // Security Headers Function
 function setSecurityHeaders()
 {
@@ -26,12 +20,7 @@ function configureSecureSession()
         session_start();
     }
 }
-
-// Initialize session with security
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
+configureSecureSession();
 // Function to check if user is logged in
 function isLoggedIn()
 {
@@ -59,7 +48,7 @@ function requireAuth($role = null)
     }
 
     if ($role !== null && !hasRole($role)) {
-        $_SESSION['message'] = "Access denied. Insufficient permissions.";
+        $_SESSION['message'] = "Access denied";
         $_SESSION['message_type'] = "error";
         header("Location: " . ($_SESSION['role'] === 'collector' ? 'collector.php' : 'index.php'));
         exit();
@@ -185,7 +174,7 @@ function changePassword($user_id, $new_password, $conn)
     return false;
 }
 
-// Function to check session timeout (optional)
+// Function to check session timeout
 function checkSessionTimeout($timeout_minutes = 60)
 {
     if (isset($_SESSION['login_time'])) {
@@ -210,15 +199,6 @@ function sanitizeInput($data)
 // Rate limiting for password reset attempts
 function checkPasswordResetRateLimit($user_id, $conn)
 {
-    // Create table if not exists (run this once)
-    $create_table = "CREATE TABLE IF NOT EXISTS password_reset_attempts (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        user_id INT NOT NULL,
-        attempt_time DATETIME NOT NULL,
-        ip_address VARCHAR(45)
-    )";
-    $conn->query($create_table);
-
     $sql = "SELECT COUNT(*) as attempts FROM password_reset_attempts 
             WHERE user_id = ? AND attempt_time > DATE_SUB(NOW(), INTERVAL 1 HOUR)";
     $stmt = $conn->prepare($sql);
@@ -235,18 +215,6 @@ function checkPasswordResetRateLimit($user_id, $conn)
 // Log security events
 function logSecurityEvent($user_id, $event_type, $details, $conn)
 {
-    // Create table if not exists (run this once)
-    $create_table = "CREATE TABLE IF NOT EXISTS security_logs (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        user_id INT,
-        event_type VARCHAR(50),
-        details TEXT,
-        ip_address VARCHAR(45),
-        user_agent TEXT,
-        created_at DATETIME
-    )";
-    $conn->query($create_table);
-
     $sql = "INSERT INTO security_logs (user_id, event_type, details, ip_address, user_agent, created_at) 
             VALUES (?, ?, ?, ?, ?, NOW())";
     $stmt = $conn->prepare($sql);

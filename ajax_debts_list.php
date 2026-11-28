@@ -5,10 +5,7 @@ require_once 'auth.php';
 
 header('Content-Type: application/json');
 
-if (!isLoggedIn() || !isAdmin()) {
-    echo json_encode(['success' => false, 'message' => 'Unauthorized']);
-    exit;
-}
+requireAuth();
 
 $debt_search = isset($_GET['debt_search']) ? trim($_GET['debt_search']) : '';
 $first_day_of_month = date('Y-m-01');
