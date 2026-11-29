@@ -2052,11 +2052,11 @@ if ($current_tab == 'debts') {
                             <thead>
                                 <tr>
                                     <th>Name</th>
-                                    <th>ID</th>
-                                    <th>National ID</th>
-                                    <th>Route</th>
-                                    <th>Phone</th>
-                                    <th>Debt This Month (KES)</th>
+                                    <th class="mobile-hide">ID</th>
+                                    <th class="mobile-hide">National ID</th>
+                                    <th class="mobile-hide">Route</th>
+                                    <th class="mobile-hide">Phone</th>
+                                    <th class="mobile-hide">Debt This Month (KES)</th>
                                     <th>Actions</th>
                                 </tr>
                             </thead>
