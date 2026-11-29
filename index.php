@@ -1258,11 +1258,7 @@ if ($current_tab == 'debts') {
             <i class="fas fa-industry mobile-nav-icon"></i>
             <span class="mobile-nav-label">Sales</span>
         </a>
-        <a href="#settings" class="mobile-nav-item <?php echo $current_tab == 'settings' ? 'active' : ''; ?>"
-            onclick="switchTab('settingsTab', this, 'settings')">
-            <i class="fas fa-cog mobile-nav-icon"></i>
-            <span class="mobile-nav-label">Settings</span>
-        </a>
+
     </nav>
 
     <div class="container">
@@ -1814,6 +1810,10 @@ if ($current_tab == 'debts') {
                 </a>
                 <button class="action-btn" onclick="openModal('addSaleModal')">
                     <i class="fas fa-plus"></i> Record Sale
+                </button>
+                <button class="action-btn"
+                    onclick="switchTab('settingsTab', document.querySelector('.tab-btn[onclick*=settingsTab]'), 'settings'); document.getElementById('settingsTab').scrollIntoView({behavior: 'smooth'});">
+                    <i class="fas fa-cog"></i> Settings
                 </button>
                 <button class="action-btn logout" onclick="location.href='logout.php'">
                     <i class="fas fa-sign-out-alt"></i> Logout
