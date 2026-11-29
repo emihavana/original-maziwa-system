@@ -3249,14 +3249,14 @@ if ($current_tab == 'debts') {
         </div>
     </div>
 
-    <div id="deleteConfirmModal" class="modal-overlay">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3><i class="fas fa-exclamation-triangle"></i> Confirm Delete</h3>
-                <button class="close-modal" onclick="closeModal()">×</button>
-            </div>
-            <div class="modal-body">
-                <div id="deleteFormContainer"></div>
+    <div id="confirmModal" class="modal-overlay">
+        <div class="modal-content confirm-box">
+            <div class="confirm-icon" id="confirmIcon"><i class="fas fa-trash"></i></div>
+            <h3 id="confirmTitle">Are you sure?</h3>
+            <p id="confirmMessage"></p>
+            <div class="confirm-actions">
+                <button type="button" class="confirm-btn confirm-cancel" id="confirmCancel">Cancel</button>
+                <button type="button" class="confirm-btn confirm-ok" id="confirmOk">Confirm</button>
             </div>
         </div>
     </div>
@@ -3265,6 +3265,53 @@ if ($current_tab == 'debts') {
     // Global CSRF token
     const csrfToken = '<?php echo $csrf_token; ?>';
     let currentDebtSearch = '<?php echo addslashes($debt_search); ?>';
+    let confirmResolve = null;
+
+    function appConfirm({
+        title = 'Are you sure?',
+        message = '',
+        okText = 'Confirm',
+        icon = 'fa-question',
+        danger = false,
+        hideCancel = false
+    }) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        const iconBox = document.getElementById('confirmIcon');
+        iconBox.innerHTML = `<i class="fas ${icon}"></i>`;
+        iconBox.classList.toggle('danger', danger);
+        const okBtn = document.getElementById('confirmOk');
+        okBtn.textContent = okText;
+        okBtn.classList.toggle('danger', danger);
+        document.getElementById('confirmCancel').style.display = hideCancel ? 'none' : '';
+        openModal('confirmModal');
+        return new Promise(resolve => {
+            confirmResolve = resolve;
+        });
+    }
+
+    function appAlert(message, title = 'Something went wrong') {
+        return appConfirm({
+            title,
+            message,
+            okText: 'OK',
+            icon: 'fa-exclamation-circle',
+            danger: true,
+            hideCancel: true
+        });
+    }
+
+    function finishConfirm(result) {
+        document.getElementById('confirmModal').style.display = 'none';
+        document.body.style.overflow = 'auto';
+        if (confirmResolve) {
+            confirmResolve(result);
+            confirmResolve = null;
+        }
+    }
+
+    document.getElementById('confirmOk').addEventListener('click', () => finishConfirm(true));
+    document.getElementById('confirmCancel').addEventListener('click', () => finishConfirm(false));
 
     // ========== FIX: Define openDebtModalGlobal at the very top of the script ==========
     function openDebtModalGlobal(farmerId) {
@@ -3534,51 +3581,60 @@ if ($current_tab == 'debts') {
         return false;
     }
 
-    function confirmDelete(itemType, itemId, itemName) {
-        if (itemType !== 'farmer') {
+    async function confirmDelete(itemType, itemId, itemName) {
+        const isFarmer = itemType === 'farmer';
+
+        const ok = await appConfirm({
+            title: `Delete ${itemType}?`,
+            message: isFarmer ?
+                `"${itemName}" will be permanently deleted. A farmer can only be deleted if they have no milk collections in the last 3 months.` :
+                `"${itemName}" will be permanently deleted.`,
+            okText: 'Delete',
+            icon: 'fa-trash',
+            danger: true
+        });
+        if (!ok) return;
+
+        // Routes and collectors: normal form post (page reloads with a message)
+        if (!isFarmer) {
             const form = document.createElement('form');
             form.method = 'POST';
             form.style.display = 'none';
             form.innerHTML = `
-                    <input type="hidden" name="csrf_token" value="${csrfToken}">
-                    <input type="hidden" name="delete_item" value="1">
-                    <input type="hidden" name="item_type" value="${itemType}">
-                    <input type="hidden" name="item_id" value="${itemId}">
-                `;
+            <input type="hidden" name="csrf_token" value="${csrfToken}">
+            <input type="hidden" name="delete_item" value="1">
+            <input type="hidden" name="item_type" value="${itemType}">
+            <input type="hidden" name="item_id" value="${itemId}">`;
             document.body.appendChild(form);
-            if (confirm(`Are you sure you want to delete the ${itemType} "${itemName}"?`)) {
-                form.submit();
-            }
+            form.submit();
             return;
         }
-        if (!confirm(
-                `Are you sure you want to delete the farmer "${itemName}"?\nNote: Farmer can only be deleted if they have NO milk collections in the last 3 months.`
-            )) {
-            return;
-        }
-        const formData = new FormData();
-        formData.append('csrf_token', csrfToken);
-        formData.append('action', 'delete');
-        formData.append('farmer_id', itemId);
-        fetch('ajax_farmer.php', {
+
+        // Farmers: AJAX
+        try {
+            const formData = new FormData();
+            formData.append('csrf_token', csrfToken);
+            formData.append('action', 'delete');
+            formData.append('farmer_id', itemId);
+
+            const response = await fetch('ajax_farmer.php', {
                 method: 'POST',
                 body: formData
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    showNotification(data.message);
-                    const row = document.getElementById(`farmerRow_${itemId}`);
-                    if (row) row.remove();
-                    setTimeout(() => location.reload(), 1000);
-                } else {
-                    alert('Error: ' + data.message);
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('An error occurred. Please try again.');
             });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+
+            if (data.success) {
+                showNotification(data.message);
+                document.getElementById(`farmerRow_${itemId}`)?.remove();
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                await appAlert(data.message, 'Could not delete farmer');
+            }
+        } catch (error) {
+            console.error('Delete failed:', error);
+            await appAlert('Please check your connection and try again.', 'Request failed');
+        }
     }
 
     function viewFarmer(farmerId) {
@@ -3588,35 +3644,29 @@ if ($current_tab == 'debts') {
     function viewCollector(collectorId) {
         window.location.href = `index.php?view_collector=${collectorId}`;
     }
+    async function toggleCollectorStatus(collectorId, currentStatus) {
+        const deactivating = currentStatus == 1;
 
-    function toggleCollectorStatus(collectorId, currentStatus) {
-        if (confirm(`Are you sure you want to ${currentStatus == 1 ? 'deactivate' : 'activate'} this collector?`)) {
-            const form = document.createElement('form');
-            form.method = 'POST';
-            form.style.display = 'none';
-            const csrfTokenInput = document.createElement('input');
-            csrfTokenInput.type = 'hidden';
-            csrfTokenInput.name = 'csrf_token';
-            csrfTokenInput.value = csrfToken;
-            form.appendChild(csrfTokenInput);
-            const toggleInput = document.createElement('input');
-            toggleInput.type = 'hidden';
-            toggleInput.name = 'toggle_collector_status';
-            toggleInput.value = '1';
-            form.appendChild(toggleInput);
-            const collectorIdInput = document.createElement('input');
-            collectorIdInput.type = 'hidden';
-            collectorIdInput.name = 'collector_id';
-            collectorIdInput.value = collectorId;
-            form.appendChild(collectorIdInput);
-            const currentStatusInput = document.createElement('input');
-            currentStatusInput.type = 'hidden';
-            currentStatusInput.name = 'current_status';
-            currentStatusInput.value = currentStatus;
-            form.appendChild(currentStatusInput);
-            document.body.appendChild(form);
-            form.submit();
-        }
+        const ok = await appConfirm({
+            title: deactivating ? 'Deactivate collector?' : 'Activate collector?',
+            message: deactivating ?
+                'They will no longer be able to log in.' : 'They will be able to log in again.',
+            okText: deactivating ? 'Deactivate' : 'Activate',
+            icon: 'fa-power-off',
+            danger: deactivating
+        });
+        if (!ok) return;
+
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.style.display = 'none';
+        form.innerHTML = `
+        <input type="hidden" name="csrf_token" value="${csrfToken}">
+        <input type="hidden" name="toggle_collector_status" value="1">
+        <input type="hidden" name="collector_id" value="${collectorId}">
+        <input type="hidden" name="current_status" value="${currentStatus}">`;
+        document.body.appendChild(form);
+        form.submit();
     }
 
     function goToPage(page) {
@@ -3666,6 +3716,10 @@ if ($current_tab == 'debts') {
     }
 
     function closeModal() {
+        if (confirmResolve) {
+            confirmResolve(false);
+            confirmResolve = null;
+        }
         document.querySelectorAll('.modal-overlay').forEach(modal => {
             modal.style.display = 'none';
         });

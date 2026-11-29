@@ -1789,3 +1789,20 @@
     .action-btn i.fa-sms {
         margin-right: 8px;
     }
+.confirm-box { max-width: 380px; text-align: center; padding: 28px 22px 22px; }
+.confirm-icon {
+    width: 64px; height: 64px; margin: 0 auto 14px;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 26px; background: #e8f0fe; color: #4a6fa5;
+}
+.confirm-icon.danger { background: #fdecea; color: #e53935; }
+.confirm-box h3 { margin: 0 0 8px; font-size: 20px; }
+.confirm-box p { margin: 0 0 22px; color: #666; font-size: 14px; line-height: 1.5; }
+.confirm-actions { display: flex; gap: 10px; }
+.confirm-btn {
+    flex: 1; padding: 12px; border: 0; border-radius: 10px;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.confirm-cancel { background: #eef0f4; color: #444; }
+.confirm-ok { background: #4a6fa5; color: #fff; }
+.confirm-ok.danger { background: #e53935; }
