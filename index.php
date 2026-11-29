@@ -2424,8 +2424,8 @@ if ($current_tab == 'debts') {
                             <thead>
                                 <tr>
                                     <th>Name</th>
-                                    <th>Username</th>
-                                    <th>Phone</th>
+                                    <th class="mobile-hide">Username</th>
+                                    <th class="mobile-hide">Phone</th>
                                     <th>Status</th>
                                     <th>Actions</th>
                                 </tr>
