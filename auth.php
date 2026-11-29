@@ -174,6 +174,23 @@ function changePassword($user_id, $new_password, $conn)
     return false;
 }
 
+//function to mask national id in list of farmers
+
+function maskId($id) {
+    $id = (string) $id;
+    if ($id === '') return '-';
+    return str_repeat('*', max(0, strlen($id) - 4)) . substr($id, -4);
+}
+
+//function to mask phone number
+function maskPhone($phone) {
+    $phone = (string) $phone;
+    if ($phone === '') return 'N/A';
+    $len = strlen($phone);
+    if ($len <= 7) return $phone;   // too short to mask sensibly
+    return substr($phone, 0, 4) . str_repeat('*', $len - 7) . substr($phone, -3);
+}
+
 // Function to check session timeout
 function checkSessionTimeout($timeout_minutes = 60)
 {

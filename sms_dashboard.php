@@ -213,7 +213,7 @@ $lib      = __DIR__ . '/lib/PHPMailer/src/';
             $mail->setFrom($cfg['from_address'], $cfg['from_name']);
             $mail->addAddress($to);
             $mail->Subject = 'SMS Dashboard Test Email';
-            $mail->Body    = 'Test successful.';
+            $mail->Body    = 'HI Emillio!!.';
             $mail->send();
 
             $_SESSION['flash_success'] = "Test email sent successfully!";
@@ -249,156 +249,438 @@ $recent_logs = $conn->query("SELECT * FROM sms_logs ORDER BY sent_at DESC LIMIT 
 ?>
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SMS Dashboard</title>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Segoe UI', sans-serif; background: #f5f7fb; padding: 15px; color: #333; }
-        .container { width: 100%; max-width: 1600px; margin: 0 auto; }
-        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px; margin-bottom: 20px; }
-        .header h1 { font-size: 22px; margin-bottom: 5px; }
-        .header p { opacity: 0.9; font-size: 13px; margin-bottom: 15px; }
-        .btn-home { background: white; color: #764ba2; text-decoration: none; display: inline-block; padding: 8px 15px; border-radius: 8px; font-weight: bold; font-size: 14px; }
-        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 20px; }
-        .stat-card { background: white; border-radius: 10px; padding: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); text-align: center; }
-        .stat-card i { font-size: 24px; margin-bottom: 8px; }
-        .stat-card .value { font-size: 22px; font-weight: bold; margin: 5px 0; }
-        .stat-card .label { color: #666; font-size: 12px; }
-        .card { background: white; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); margin-bottom: 20px; overflow: hidden; }
-        .card-header { background: #f8f9fa; padding: 15px; border-bottom: 1px solid #e9ecef; font-weight: 600; font-size: 16px; }
-        .card-header i { margin-right: 8px; color: #667eea; }
-        .card-body { padding: 15px; }
-        .form-group { margin-bottom: 15px; }
-        label { display: block; margin-bottom: 6px; font-weight: 500; font-size: 14px; }
-        select, input[type="text"], textarea { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
-        select:focus, input:focus, textarea:focus { outline: none; border-color: #667eea; }
-        textarea { resize: vertical; min-height: 100px; }
-        .btn { display: block; width: 100%; padding: 14px; border: none; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: bold; text-align: center; transition: 0.3s; margin-top: 10px; }
-        .btn-primary { background: #667eea; color: white; }
-        .btn-dark { background: #1e293b; color: white; }
-        .btn:hover { opacity: 0.9; }
-        .radio-group { display: flex; flex-direction: column; gap: 10px; margin-top: 5px; }
-        .radio-group label, .check-label { display: flex; align-items: center; gap: 10px; font-weight: normal; cursor: pointer; font-size: 14px; }
-        .alert { padding: 12px 15px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; }
-        .alert-success { background: #d1fae5; color: #065f46; }
-        .alert-danger { background: #fee2e2; color: #991b1b; }
-        .table-container { overflow-x: auto; width: 100%; }
-        .table { width: 100%; border-collapse: collapse; min-width: 600px; }
-        .table th, .table td { padding: 12px 10px; text-align: left; border-bottom: 1px solid #e9ecef; font-size: 13px; }
-        .table th { background: #f8f9fa; font-weight: 600; }
-        .badge { display: inline-block; padding: 4px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; }
-        .badge-success { background: #d1fae5; color: #065f46; }
-        .badge-danger { background: #fee2e2; color: #991b1b; }
-        .log-box { background: #0f172a; color: #38bdf8; font-family: monospace; padding: 15px; border-radius: 8px; max-height: 250px; overflow-y: auto; font-size: 12px; line-height: 1.5; }
-        .log-line { white-space: pre-wrap; word-wrap: break-word; border-bottom: 1px solid #1e293b; padding: 2px 0; }
-        .log-empty { color: #94a3b8; font-style: italic; }
-        .flex-tools { display: flex; flex-direction: column; gap: 20px; }
-        @media (min-width: 768px) {
-            .stats-grid { grid-template-columns: repeat(4, 1fr); }
-            .radio-group { flex-direction: row; gap: 20px; }
-            .btn { display: inline-block; width: auto; padding: 12px 24px; }
-            .flex-tools { flex-direction: row; }
-            .flex-tools > div { flex: 1; }
-            .header h1 { font-size: 26px; }
-            .table th, .table td { font-size: 14px; padding: 12px; }
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        font-family: 'Segoe UI', sans-serif;
+        background: #f5f7fb;
+        padding: 15px;
+        color: #333;
+    }
+
+    .container {
+        width: 100%;
+        max-width: 1600px;
+        margin: 0 auto;
+    }
+
+    .header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 20px;
+        border-radius: 12px;
+        margin-bottom: 20px;
+    }
+
+    .header h1 {
+        font-size: 22px;
+        margin-bottom: 5px;
+    }
+
+    .header p {
+        opacity: 0.9;
+        font-size: 13px;
+        margin-bottom: 15px;
+    }
+
+    .btn-home {
+        background: white;
+        color: #764ba2;
+        text-decoration: none;
+        display: inline-block;
+        padding: 8px 15px;
+        border-radius: 8px;
+        font-weight: bold;
+        font-size: 14px;
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+
+    .stat-card {
+        background: white;
+        border-radius: 10px;
+        padding: 15px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        text-align: center;
+    }
+
+    .stat-card i {
+        font-size: 24px;
+        margin-bottom: 8px;
+    }
+
+    .stat-card .value {
+        font-size: 22px;
+        font-weight: bold;
+        margin: 5px 0;
+    }
+
+    .stat-card .label {
+        color: #666;
+        font-size: 12px;
+    }
+
+    .card {
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+        margin-bottom: 20px;
+        overflow: hidden;
+    }
+
+    .card-header {
+        background: #f8f9fa;
+        padding: 15px;
+        border-bottom: 1px solid #e9ecef;
+        font-weight: 600;
+        font-size: 16px;
+    }
+
+    .card-header i {
+        margin-right: 8px;
+        color: #667eea;
+    }
+
+    .card-body {
+        padding: 15px;
+    }
+
+    .form-group {
+        margin-bottom: 15px;
+    }
+
+    label {
+        display: block;
+        margin-bottom: 6px;
+        font-weight: 500;
+        font-size: 14px;
+    }
+
+    select,
+    input[type="text"],
+    textarea {
+        width: 100%;
+        padding: 12px;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        font-size: 14px;
+    }
+
+    select:focus,
+    input:focus,
+    textarea:focus {
+        outline: none;
+        border-color: #667eea;
+    }
+
+    textarea {
+        resize: vertical;
+        min-height: 100px;
+    }
+
+    .btn {
+        display: block;
+        width: 100%;
+        padding: 14px;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 15px;
+        font-weight: bold;
+        text-align: center;
+        transition: 0.3s;
+        margin-top: 10px;
+    }
+
+    .btn-primary {
+        background: #667eea;
+        color: white;
+    }
+
+    .btn-dark {
+        background: #1e293b;
+        color: white;
+    }
+
+    .btn:hover {
+        opacity: 0.9;
+    }
+
+    .radio-group {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 5px;
+    }
+
+    .radio-group label,
+    .check-label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: normal;
+        cursor: pointer;
+        font-size: 14px;
+    }
+
+    .alert {
+        padding: 12px 15px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        font-size: 14px;
+    }
+
+    .alert-success {
+        background: #d1fae5;
+        color: #065f46;
+    }
+
+    .alert-danger {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+
+    .table-container {
+        overflow-x: auto;
+        width: 100%;
+    }
+
+    .table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 600px;
+    }
+
+    .table th,
+    .table td {
+        padding: 12px 10px;
+        text-align: left;
+        border-bottom: 1px solid #e9ecef;
+        font-size: 13px;
+    }
+
+    .table th {
+        background: #f8f9fa;
+        font-weight: 600;
+    }
+
+    .badge {
+        display: inline-block;
+        padding: 4px 8px;
+        border-radius: 12px;
+        font-size: 11px;
+        font-weight: bold;
+    }
+
+    .badge-success {
+        background: #d1fae5;
+        color: #065f46;
+    }
+
+    .badge-danger {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+
+    .log-box {
+        background: #0f172a;
+        color: #38bdf8;
+        font-family: monospace;
+        padding: 15px;
+        border-radius: 8px;
+        max-height: 250px;
+        overflow-y: auto;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+
+    .log-line {
+        white-space: pre-wrap;
+        word-wrap: break-word;
+        border-bottom: 1px solid #1e293b;
+        padding: 2px 0;
+    }
+
+    .log-empty {
+        color: #94a3b8;
+        font-style: italic;
+    }
+
+    .flex-tools {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    @media (min-width: 768px) {
+        .stats-grid {
+            grid-template-columns: repeat(4, 1fr);
         }
+
+        .radio-group {
+            flex-direction: row;
+            gap: 20px;
+        }
+
+        .btn {
+            display: inline-block;
+            width: auto;
+            padding: 12px 24px;
+        }
+
+        .flex-tools {
+            flex-direction: row;
+        }
+
+        .flex-tools>div {
+            flex: 1;
+        }
+
+        .header h1 {
+            font-size: 26px;
+        }
+
+        .table th,
+        .table td {
+            font-size: 14px;
+            padding: 12px;
+        }
+    }
     </style>
 </head>
+
 <body>
-<div class="container">
-    <div class="header">
-        <h1><i class="fas fa-sms"></i> SMS Dashboard</h1>
-        <p>Manage bulk SMS, monitor cron tasks, and track delivery status.</p>
-        <a href="index.php" class="btn-home"><i class="fas fa-home"></i> Back to Home</a>
-    </div>
-
-    <?php if (!empty($_SESSION['flash_success'])): ?>
-        <div class="alert alert-success"><?php echo htmlspecialchars($_SESSION['flash_success']); unset($_SESSION['flash_success']); ?></div>
-    <?php endif; ?>
-    <?php if (!empty($_SESSION['flash_error'])): ?>
-        <div class="alert alert-danger"><?php echo htmlspecialchars($_SESSION['flash_error']); unset($_SESSION['flash_error']); ?></div>
-    <?php endif; ?>
-
-    <div class="stats-grid">
-        <div class="stat-card"><i class="fas fa-tint" style="color:#3b82f6;"></i><div class="value"><?php echo (int)$today_milk; ?></div><div class="label">With Milk Today</div></div>
-        <div class="stat-card"><i class="fas fa-check-circle" style="color:#10b981;"></i><div class="value"><?php echo (int)$today_sent; ?></div><div class="label">Sent Today</div></div>
-        <div class="stat-card"><i class="fas fa-times-circle" style="color:#ef4444;"></i><div class="value"><?php echo (int)$today_failed; ?></div><div class="label">Failed Today</div></div>
-        <div class="stat-card"><i class="fas fa-users" style="color:#f59e0b;"></i><div class="value"><?php echo (int)$total_farmers; ?></div><div class="label">Total Farmers</div></div>
-    </div>
-
-    <!-- Send SMS Card -->
-    <div class="card">
-        <div class="card-header"><i class="fas fa-paper-plane"></i> Send Bulk SMS</div>
-        <div class="card-body">
-            <form method="POST" action="" id="smsForm">
-                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token']); ?>">
-
-                <div class="form-group">
-                    <label>Send To:</label>
-                    <div class="radio-group">
-                        <label><input type="radio" name="send_type" value="today_farmers" checked onchange="toggleForm()"> Farmers with Today's Milk</label>
-                        <label><input type="radio" name="send_type" value="route" onchange="toggleForm()"> Farmers by Route</label>
-                    </div>
-                </div>
-
-                <div class="form-group" id="routeGroup" style="display: none;">
-                    <label>Select Route:</label>
-                    <select name="route_id" id="route_id">
-                        <option value="">-- Select Route --</option>
-                        <?php while ($route = $routes->fetch_assoc()): ?>
-                            <option value="<?php echo (int)$route['id']; ?>"><?php echo htmlspecialchars($route['name']); ?></option>
-                        <?php endwhile; ?>
-                    </select>
-                    <label class="check-label" style="margin-top: 10px;">
-                        <input type="checkbox" name="include_no_milk" value="1"> Include farmers with no milk today
-                    </label>
-                </div>
-
-                <div class="form-group">
-                    <label>Message Type:</label>
-                    <div class="radio-group">
-                        <label><input type="radio" name="message_type" value="template" checked onchange="toggleMessageType()"> Use Template</label>
-                        <label><input type="radio" name="message_type" value="custom" onchange="toggleMessageType()"> Custom Message</label>
-                    </div>
-                </div>
-
-                <div class="form-group" id="customMessageGroup" style="display: none;">
-                    <label>Custom Message:</label>
-                    <textarea name="custom_message" rows="4" placeholder="Type message here..."></textarea>
-                </div>
-
-                <div class="form-group" id="resendGroup">
-                    <label class="check-label">
-                        <input type="checkbox" name="resend_anyway" value="1"> Resend to farmers already texted today
-                    </label>
-                </div>
-
-                <button type="submit" name="send_sms" class="btn btn-primary" onclick="return confirm('Send SMS? This uses credits.')">
-                    <i class="fas fa-paper-plane"></i> Send SMS Now
-                </button>
-            </form>
+    <div class="container">
+        <div class="header">
+            <h1><i class="fas fa-sms"></i> SMS Dashboard</h1>
+            <p>Manage bulk SMS, monitor cron tasks, and track delivery status.</p>
+            <a href="index.php" class="btn-home"><i class="fas fa-home"></i> Back to Home</a>
         </div>
-    </div>
 
-    <!-- System & Email Tools -->
-    <div class="card">
-        <div class="card-header"><i class="fas fa-envelope"></i> System Tools</div>
-        <div class="card-body flex-tools">
-            <div>
-                <h3 style="font-size: 16px; margin-bottom: 10px;">Test Email (SMTP)</h3>
-                <p style="color: #666; font-size: 13px; margin-bottom: 10px;">Send a test email to ensure the cron reports are working.</p>
-                <form method="POST" action="">
-                    <button type="submit" name="test_email" class="btn btn-dark" style="margin-top: 0;"><i class="fas fa-paper-plane"></i> Send Test Email</button>
+        <?php if (!empty($_SESSION['flash_success'])): ?>
+        <div class="alert alert-success">
+            <?php echo htmlspecialchars($_SESSION['flash_success']); unset($_SESSION['flash_success']); ?></div>
+        <?php endif; ?>
+        <?php if (!empty($_SESSION['flash_error'])): ?>
+        <div class="alert alert-danger">
+            <?php echo htmlspecialchars($_SESSION['flash_error']); unset($_SESSION['flash_error']); ?></div>
+        <?php endif; ?>
+
+        <div class="stats-grid">
+            <div class="stat-card"><i class="fas fa-tint" style="color:#3b82f6;"></i>
+                <div class="value"><?php echo (int)$today_milk; ?></div>
+                <div class="label">With Milk Today</div>
+            </div>
+            <div class="stat-card"><i class="fas fa-check-circle" style="color:#10b981;"></i>
+                <div class="value"><?php echo (int)$today_sent; ?></div>
+                <div class="label">Sent Today</div>
+            </div>
+            <div class="stat-card"><i class="fas fa-times-circle" style="color:#ef4444;"></i>
+                <div class="value"><?php echo (int)$today_failed; ?></div>
+                <div class="label">Failed Today</div>
+            </div>
+            <div class="stat-card"><i class="fas fa-users" style="color:#f59e0b;"></i>
+                <div class="value"><?php echo (int)$total_farmers; ?></div>
+                <div class="label">Total Farmers</div>
+            </div>
+        </div>
+
+        <!-- Send SMS Card -->
+        <div class="card">
+            <div class="card-header"><i class="fas fa-paper-plane"></i> Send Bulk SMS</div>
+            <div class="card-body">
+                <form method="POST" action="" id="smsForm">
+                    <input type="hidden" name="csrf_token"
+                        value="<?php echo htmlspecialchars($_SESSION['csrf_token']); ?>">
+
+                    <div class="form-group">
+                        <label>Send To:</label>
+                        <div class="radio-group">
+                            <label><input type="radio" name="send_type" value="today_farmers" checked
+                                    onchange="toggleForm()"> Farmers with Today's Milk</label>
+                            <label><input type="radio" name="send_type" value="route" onchange="toggleForm()"> Farmers
+                                by Route</label>
+                        </div>
+                    </div>
+
+                    <div class="form-group" id="routeGroup" style="display: none;">
+                        <label>Select Route:</label>
+                        <select name="route_id" id="route_id">
+                            <option value="">-- Select Route --</option>
+                            <?php while ($route = $routes->fetch_assoc()): ?>
+                            <option value="<?php echo (int)$route['id']; ?>">
+                                <?php echo htmlspecialchars($route['name']); ?></option>
+                            <?php endwhile; ?>
+                        </select>
+                        <label class="check-label" style="margin-top: 10px;">
+                            <input type="checkbox" name="include_no_milk" value="1"> Include farmers with no milk today
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Message Type:</label>
+                        <div class="radio-group">
+                            <label><input type="radio" name="message_type" value="template" checked
+                                    onchange="toggleMessageType()"> Use Template</label>
+                            <label><input type="radio" name="message_type" value="custom"
+                                    onchange="toggleMessageType()"> Custom Message</label>
+                        </div>
+                    </div>
+
+                    <div class="form-group" id="customMessageGroup" style="display: none;">
+                        <label>Custom Message:</label>
+                        <textarea name="custom_message" rows="4" placeholder="Type message here..."></textarea>
+                    </div>
+
+                    <div class="form-group" id="resendGroup">
+                        <label class="check-label">
+                            <input type="checkbox" name="resend_anyway" value="1"> Resend to farmers already texted
+                            today
+                        </label>
+                    </div>
+
+                    <button type="submit" name="send_sms" class="btn btn-primary"
+                        onclick="return confirm('Send SMS? This uses credits.')">
+                        <i class="fas fa-paper-plane"></i> Send SMS Now
+                    </button>
                 </form>
             </div>
+        </div>
 
-            <div>
-                <h3 style="font-size: 16px; margin-bottom: 10px;">Cron Log Viewer</h3>
-                <div class="log-box">
-                    <?php
+        <!-- System & Email Tools -->
+        <div class="card">
+            <div class="card-header"><i class="fas fa-envelope"></i> System Tools</div>
+            <div class="card-body flex-tools">
+                <div>
+                    <h3 style="font-size: 16px; margin-bottom: 10px;">Test Email (SMTP)</h3>
+                    <p style="color: #666; font-size: 13px; margin-bottom: 10px;">Send a test email to ensure the cron
+                        reports are working.</p>
+                    <form method="POST" action="">
+                        <button type="submit" name="test_email" class="btn btn-dark" style="margin-top: 0;"><i
+                                class="fas fa-paper-plane"></i> Send Test Email</button>
+                    </form>
+                </div>
+
+                <div>
+                    <h3 style="font-size: 16px; margin-bottom: 10px;">Cron Log Viewer</h3>
+                    <div class="log-box">
+                        <?php
                     if (empty($cron_logs)) {
                         echo '<div class="log-empty">No logs found in logs/sms_cron.log or logs/sms_cron_out.log.</div>';
                     } else {
@@ -407,66 +689,81 @@ $recent_logs = $conn->query("SELECT * FROM sms_logs ORDER BY sent_at DESC LIMIT 
                         }
                     }
                     ?>
+                    </div>
+                    <p style="color:#666; font-size:12px; margin-top:8px;">
+                        Reading: <code><?php echo htmlspecialchars(basename($log_file)); ?></code>
+                    </p>
                 </div>
-                <p style="color:#666; font-size:12px; margin-top:8px;">
-                    Reading: <code><?php echo htmlspecialchars(basename($log_file)); ?></code>
-                </p>
             </div>
         </div>
-    </div>
 
-    <!-- SMS Template Settings -->
-    <div class="card">
-        <div class="card-header"><i class="fas fa-edit"></i> SMS Template Settings</div>
-        <div class="card-body">
-            <form method="POST" action="save_sms_template.php">
-                <div class="form-group">
-                    <label>Daily Template (used by cron):</label>
-                    <textarea name="template" rows="4" style="font-family: monospace;"><?php echo htmlspecialchars($current_template); ?></textarea>
-                </div>
-                <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Template</button>
-            </form>
+        <!-- SMS Template Settings -->
+        <div class="card">
+            <div class="card-header"><i class="fas fa-edit"></i> SMS Template Settings</div>
+            <div class="card-body">
+                <form method="POST" action="save_sms_template.php">
+                    <div class="form-group">
+                        <label>Daily Template (used by cron):</label>
+                        <textarea name="template" rows="4"
+                            style="font-family: monospace;"><?php echo htmlspecialchars($current_template); ?></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Template</button>
+                </form>
+            </div>
         </div>
-    </div>
 
-    <!-- Recent SMS Logs -->
-    <div class="card">
-        <div class="card-header"><i class="fas fa-history"></i> Recent SMS Logs</div>
-        <div class="card-body">
-            <div class="table-container">
-                <table class="table">
-                    <thead><tr><th>Time</th><th>Farmer</th><th>Phone</th><th>Status</th><th>Message</th></tr></thead>
-                    <tbody>
-                        <?php if ($recent_logs && $recent_logs->num_rows > 0): ?>
+        <!-- Recent SMS Logs -->
+        <div class="card">
+            <div class="card-header"><i class="fas fa-history"></i> Recent SMS Logs</div>
+            <div class="card-body">
+                <div class="table-container">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Farmer</th>
+                                <th>Phone</th>
+                                <th>Status</th>
+                                <th>Message</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if ($recent_logs && $recent_logs->num_rows > 0): ?>
                             <?php while ($log = $recent_logs->fetch_assoc()): ?>
-                                <tr>
-                                    <td><?php echo date('d/m H:i', strtotime($log['sent_at'])); ?></td>
-                                    <td><?php echo htmlspecialchars($log['farmer_name']); ?></td>
-                                    <td><?php echo htmlspecialchars($log['phone']); ?></td>
-                                    <td><span class="badge <?php echo $log['status'] == 'Sent' ? 'badge-success' : 'badge-danger'; ?>"><?php echo htmlspecialchars($log['status']); ?></span></td>
-                                    <td><?php echo htmlspecialchars(substr($log['message'], 0, 30)); ?>...</td>
-                                </tr>
+                            <tr>
+                                <td><?php echo date('d/m H:i', strtotime($log['sent_at'])); ?></td>
+                                <td><?php echo htmlspecialchars($log['farmer_name']); ?></td>
+                                <td><?php echo htmlspecialchars($log['phone']); ?></td>
+                                <td><span
+                                        class="badge <?php echo $log['status'] == 'Sent' ? 'badge-success' : 'badge-danger'; ?>"><?php echo htmlspecialchars($log['status']); ?></span>
+                                </td>
+                                <td><?php echo htmlspecialchars(substr($log['message'], 0, 30)); ?>...</td>
+                            </tr>
                             <?php endwhile; ?>
-                        <?php else: ?>
-                            <tr><td colspan="5" style="text-align: center;">No logs found</td></tr>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
+                            <?php else: ?>
+                            <tr>
+                                <td colspan="5" style="text-align: center;">No logs found</td>
+                            </tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
-</div>
 
-<script>
-function toggleForm() {
-    var type = document.querySelector('input[name="send_type"]:checked').value;
-    document.getElementById('routeGroup').style.display = (type === 'route') ? 'block' : 'none';
-}
-function toggleMessageType() {
-    var isCustom = document.querySelector('input[name="message_type"]:checked').value === 'custom';
-    document.getElementById('customMessageGroup').style.display = isCustom ? 'block' : 'none';
-    document.getElementById('resendGroup').style.display = isCustom ? 'none' : 'block';
-}
-</script>
+    <script>
+    function toggleForm() {
+        var type = document.querySelector('input[name="send_type"]:checked').value;
+        document.getElementById('routeGroup').style.display = (type === 'route') ? 'block' : 'none';
+    }
+
+    function toggleMessageType() {
+        var isCustom = document.querySelector('input[name="message_type"]:checked').value === 'custom';
+        document.getElementById('customMessageGroup').style.display = isCustom ? 'block' : 'none';
+        document.getElementById('resendGroup').style.display = isCustom ? 'none' : 'block';
+    }
+    </script>
 </body>
+
 </html>

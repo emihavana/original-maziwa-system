@@ -2070,13 +2070,13 @@ if ($current_tab == 'debts') {
                                         <?php echo htmlspecialchars($farmer['farmer_id'], ENT_QUOTES, 'UTF-8'); ?>
                                     </td>
                                     <td class="mobile-hide">
-                                        <?php echo htmlspecialchars($farmer['national_id'] ?? '-', ENT_QUOTES, 'UTF-8'); ?>
+                                        <?php echo htmlspecialchars(maskId($farmer['national_id'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>
                                     </td>
                                     <td class="mobile-hide">
                                         <?php echo htmlspecialchars($farmer['route_name'], ENT_QUOTES, 'UTF-8'); ?>
                                     </td>
                                     <td class="mobile-hide">
-                                        <?php echo htmlspecialchars($farmer['phone'] ?? 'N/A', ENT_QUOTES, 'UTF-8'); ?>
+                                        <?php echo htmlspecialchars(maskPhone($farmer['phone'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>
                                     </td>
                                     <td class="mobile-hide">
                                         <span
