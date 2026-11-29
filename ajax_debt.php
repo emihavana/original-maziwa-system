@@ -83,19 +83,7 @@ function getFarmerDebtInRange($conn, $farmer_id, $start_date, $end_date)
 // Set JSON content type
 header('Content-Type: application/json');
 
-// Start session if not already started
-if (session_status() === PHP_SESSION_NONE) {
-    ini_set('session.cookie_httponly', 1);
-    ini_set('session.cookie_secure', 1);
-    ini_set('session.use_strict_mode', 1);
-    session_start();
-}
 
-// Check if user is logged in and is admin
-if (!isLoggedIn() || !isAdmin()) {
-    echo json_encode(['success' => false, 'message' => 'Unauthorized access.']);
-    exit();
-}
 
 // Only accept POST requests
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {

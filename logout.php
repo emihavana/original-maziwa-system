@@ -1,22 +1,19 @@
 <?php
 session_start();
+$_SESSION = [];
 
-// Destroy all session data
-$_SESSION = array();
-
-// If it's desired to kill the session, also delete the session cookie
-if (ini_get("session.use_cookies")) {
-    $params = session_get_cookie_params();
-    setcookie(session_name(), '', time() - 42000,
-        $params["path"], $params["domain"],
-        $params["secure"], $params["httponly"]
-    );
+if (ini_get('session.use_cookies')) {
+    $p = session_get_cookie_params();
+    setcookie(session_name(), '', [
+        'expires'  => time() - 42000,
+        'path'     => $p['path'],
+        'domain'   => $p['domain'],
+        'secure'   => $p['secure'],
+        'httponly' => $p['httponly'],
+        'samesite' => $p['samesite'] ?? 'Lax',
+    ]);
 }
 
-// Finally, destroy the session
 session_destroy();
-
-// Redirect to login page
-header("Location: login.php");
-exit();
-?>
+header('Location: login.php');
+exit;
