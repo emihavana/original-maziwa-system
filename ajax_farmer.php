@@ -44,6 +44,15 @@ function generateFarmerId($conn) {
     $stmt->close();
     return 'F' . str_pad($next_number, 4, '0', STR_PAD_LEFT);
 }
+// Convert 07XXXXXXXX, 01XXXXXXXX, 7XXXXXXXX, +2547XXXXXXXX etc. to 2547XXXXXXXX.
+// Returns false if it is not a valid Kenyan mobile number.
+function normalizePhone($phone) {
+    $d = preg_replace('/\D/', '', (string) $phone);
+    if (preg_match('/^0([71]\d{8})$/', $d, $m)) return '254' . $m[1];
+    if (preg_match('/^([71]\d{8})$/', $d, $m))  return '254' . $m[1];
+    if (preg_match('/^254[71]\d{8}$/', $d))     return $d;
+    return false;
+}
 
 // Determine action
 $action = $_REQUEST['action'] ?? '';
@@ -56,6 +65,23 @@ switch ($action) {
         $national_id = trim($_POST['national_id'] ?? '');
         $route_id = intval($_POST['route_id'] ?? 0);
         $phone = trim($_POST['phone'] ?? '');
+        $national_id = $national_id === '' ? null : $national_id;
+        $phone = $phone === '' ? null : $phone;
+
+
+if (empty($name) || $route_id <= 0) {
+    echo json_encode(['success' => false, 'message' => 'Farmer Name and Route are required']);
+    exit;
+}
+
+// Phone is optional, but if given it must be a valid Kenyan mobile number.
+if ($phone !== null) {
+    $phone = normalizePhone($phone);
+    if ($phone === false) {
+        echo json_encode(['success' => false, 'message' => 'Enter a valid Kenyan mobile number, e.g. 0712345678']);
+        exit;
+    }
+}
 
         if (empty($name) || $route_id <= 0) {
             echo json_encode(['success' => false, 'message' => 'Farmer Name and Route are required']);
@@ -122,6 +148,16 @@ switch ($action) {
         $national_id = trim($_POST['national_id'] ?? '');
         $route_id = intval($_POST['route_id'] ?? 0);
         $phone = trim($_POST['phone'] ?? '');
+        $national_id = $national_id === '' ? null : $national_id;
+        $phone = $phone === '' ? null : $phone;
+
+    if ($phone !== null) {
+    $phone = normalizePhone($phone);
+    if ($phone === false) {
+        echo json_encode(['success' => false, 'message' => 'Enter a valid Kenyan mobile number, e.g. 0712345678']);
+        exit;
+    }
+}
 
         if (empty($name) || $route_id <= 0 || $farmer_id <= 0) {
             echo json_encode(['success' => false, 'message' => 'Farmer Name, Route, and ID are required']);
