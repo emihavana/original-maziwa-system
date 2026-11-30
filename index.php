@@ -1209,6 +1209,8 @@ if ($current_tab == 'debts') {
     <title>Admin Dashboard - Milk Collection System</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="assets/styles.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+
 </head>
 
 <body>
@@ -1812,7 +1814,8 @@ if ($current_tab == 'debts') {
                     <i class="fas fa-plus"></i> Record Sale
                 </button>
                 <button class="action-btn" onclick="location.href='collector.php'">
-                    <i class="fa-user-tie"></i> collector page
+                    <i data-lucide="motorbike"></i>
+                    <span>collector page</span>
                 </button>
                 <button class="action-btn"
                     onclick="switchTab('settingsTab', document.querySelector('.tab-btn[onclick*=settingsTab]'), 'settings'); document.getElementById('settingsTab').scrollIntoView({behavior: 'smooth'});">
@@ -3998,6 +4001,9 @@ if ($current_tab == 'debts') {
         }
         return true;
     }
+    document.addEventListener('DOMContentLoaded', () => {
+        lucide.createIcons();
+    });
     </script>
 </body>
 

@@ -361,7 +361,7 @@ while ($row = $search_farmers_result->fetch_assoc()) {
                         </label>
                         <input id="workDateInput" type="date" name="work_date"
                             value="<?php echo htmlspecialchars($today); ?>" max="<?php echo date('Y-m-d'); ?>">
-                        <button type="submit">Go</button>
+                        <button type="submit">Apply</button>
                         <?php if ($is_past_date): ?>
                         <span class="past-date-badge">
                             <i data-lucide="alert-triangle"></i>
@@ -460,14 +460,14 @@ while ($row = $search_farmers_result->fetch_assoc()) {
                 </div>
 
                 <div class="card">
-                    <div class="card-icon"><i data-lucide="map-pin"></i></div>
+                    <div class="card-icon"><i data-lucide="users"></i></div>
                     <div class="card-title">Total Farmers in Route</div>
                     <div class="card-value" id="totalFarmersRoute"><?php echo $dashboard_data['total_farmers_route']; ?>
                     </div>
                 </div>
 
                 <div class="card">
-                    <div class="card-icon"><i data-lucide="hourglass"></i></div>
+                    <div class="card-icon"><i data-lucide="user-minus"></i></div>
                     <div class="card-title">Remaining Farmers</div>
                     <div class="card-value" id="remainingFarmers"><?php echo $dashboard_data['remaining_farmers']; ?>
                     </div>
