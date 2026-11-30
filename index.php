@@ -2789,7 +2789,8 @@ if ($current_tab == 'debts') {
                 <h3><i class="fas fa-user-plus"></i> Add New Farmer</h3>
                 <button class="close-modal" onclick="closeModal()">×</button>
             </div>
-            <form class="modal-body" onsubmit="return addFarmer(event)">
+            <!-- Add Farmer modal -->
+            <form class="modal-body" onsubmit="saveFarmer(event); return false;">
                 <input type="hidden" name="csrf_token" value="<?php echo $csrf_token; ?>">
                 <input type="hidden" name="action" value="add">
 
@@ -2842,7 +2843,10 @@ if ($current_tab == 'debts') {
                 <h3><i class="fas fa-edit"></i> Edit Farmer</h3>
                 <button class="close-modal" onclick="closeModal()">×</button>
             </div>
-            <form class="modal-body" onsubmit="return updateFarmer(event)">
+
+
+            <!-- Edit Farmer modal -->
+            <form class="modal-body" onsubmit="saveFarmer(event); return false;">
                 <input type="hidden" name="csrf_token" value="<?php echo $csrf_token; ?>">
                 <input type="hidden" name="action" value="edit">
                 <input type="hidden" name="farmer_id" id="editFarmerId">
@@ -3508,79 +3512,58 @@ if ($current_tab == 'debts') {
         });
     }
 
-    // ========== Original functions ==========
-    function addFarmer(event) {
+
+    //this functions is for loading edit form
+    async function editFarmer(farmerId) {
+        try {
+            const response = await fetch('ajax_farmer.php?action=view&farmer_id=' + farmerId);
+            const data = await response.json();
+
+            if (!data.success) {
+                await appAlert(data.message, 'Could not load farmer');
+                return;
+            }
+
+            const farmer = data.farmer;
+            document.getElementById('editFarmerId').value = farmer.id;
+            document.getElementById('editFarmerName').value = farmer.name;
+            document.getElementById('editFarmerNationalId').value = farmer.national_id || '';
+            document.getElementById('editFarmerRoute').value = farmer.route_id;
+            document.getElementById('editFarmerPhone').value = farmer.phone || '';
+            openModal('editFarmerModal');
+        } catch (error) {
+            console.error('Error:', error);
+            await appAlert('Please check your connection and try again.', 'Could not load farmer');
+        }
+    }
+
+
+    //this function is used by both add and update a farmer
+    async function saveFarmer(event) {
         event.preventDefault();
-        const form = event.target;
-        const formData = new FormData(form);
-        fetch('ajax_farmer.php', {
+        const formData = new FormData(event.target);
+        const isEdit = formData.get('action') === 'edit';
+
+        try {
+            const response = await fetch('ajax_farmer.php', {
                 method: 'POST',
                 body: formData
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    showNotification(data.message);
-                    closeModal();
-                    setTimeout(() => location.reload(), 1000);
-                } else {
-                    alert('Error: ' + data.message);
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('An error occurred. Please try again.');
             });
-        return false;
-    }
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
 
-    function editFarmer(farmerId) {
-        fetch('ajax_farmer.php?action=view&farmer_id=' + farmerId)
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    const farmer = data.farmer;
-                    document.getElementById('editFarmerId').value = farmer.id;
-                    document.getElementById('editFarmerName').value = farmer.name;
-                    document.getElementById('editFarmerNationalId').value = farmer.national_id || '';
-                    document.getElementById('editFarmerRoute').value = farmer.route_id;
-                    document.getElementById('editFarmerPhone').value = farmer.phone || '';
-                    openModal('editFarmerModal');
-                } else {
-                    alert('Error loading farmer data: ' + data.message);
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('Could not load farmer data.');
-            });
+            if (data.success) {
+                showNotification(data.message);
+                closeModal();
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                await appAlert(data.message, isEdit ? 'Could not update farmer' : 'Could not add farmer');
+            }
+        } catch (error) {
+            console.error('Save failed:', error);
+            await appAlert('Please check your connection and try again.', 'Request failed');
+        }
     }
-
-    function updateFarmer(event) {
-        event.preventDefault();
-        const form = event.target;
-        const formData = new FormData(form);
-        fetch('ajax_farmer.php', {
-                method: 'POST',
-                body: formData
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    showNotification(data.message);
-                    closeModal();
-                    setTimeout(() => location.reload(), 1000);
-                } else {
-                    alert('Error: ' + data.message);
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('An error occurred. Please try again.');
-            });
-        return false;
-    }
-
     async function confirmDelete(itemType, itemId, itemName) {
         const isFarmer = itemType === 'farmer';
 
