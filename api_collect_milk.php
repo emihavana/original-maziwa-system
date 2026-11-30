@@ -7,8 +7,8 @@ if (session_status() === PHP_SESSION_NONE) {
 // Set headers for JSON response
 header('Content-Type: application/json');
 
-// Check if user is logged in and is a collector
-if (!isset($_SESSION['user_id']) || empty($_SESSION['user_id']) || $_SESSION['role'] !== 'collector') {
+// Check if user is logged in
+if (!isset($_SESSION['user_id']) || empty($_SESSION['user_id'])) {
     echo json_encode([
         'success' => false,
         'message' => 'Unauthorized access. Please log in.'
@@ -16,14 +16,39 @@ if (!isset($_SESSION['user_id']) || empty($_SESSION['user_id']) || $_SESSION['ro
     exit();
 }
 
+// === DATE/ROLE CHANGE: allow both collector and admin ===
+$role = $_SESSION['role'] ?? '';
+if ($role !== 'collector' && $role !== 'admin') {
+    echo json_encode([
+        'success' => false,
+        'message' => 'Unauthorized access. Please log in.'
+    ]);
+    exit();
+}
+$is_admin = ($role === 'admin');
+
 // Database connection
 require_once __DIR__ . '/includes/db.php';
 
 $user_id = $_SESSION['user_id'];
-$collector_id = $user_id;
+$collector_id = $user_id; // In your system, collector ID is the same as user ID
 
-// Get today's date
-$today = date('Y-m-d');
+// === DATE/ROLE CHANGE: server-side date enforcement ===
+// Admin may submit a past date (validated). Collector is ALWAYS forced to today.
+if ($is_admin) {
+    $collection_date = $_POST['collection_date'] ?? date('Y-m-d');
+
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $collection_date)) {
+        $collection_date = date('Y-m-d');
+    }
+    $d = DateTime::createFromFormat('Y-m-d', $collection_date);
+    if (!$d || $d->format('Y-m-d') !== $collection_date || $collection_date > date('Y-m-d')) {
+        $collection_date = date('Y-m-d');
+    }
+} else {
+    // Collectors: FORCE today — ignore whatever the client sends
+    $collection_date = date('Y-m-d');
+}
 
 // Get selected route from session
 $selected_route_id = $_SESSION['selected_route'] ?? 0;
@@ -34,7 +59,7 @@ $qty = isset($_POST['qty']) ? floatval($_POST['qty']) : 0;
 $route_id = isset($_POST['route_id']) ? intval($_POST['route_id']) : 0;
 $correction_note = isset($_POST['correction_note']) ? trim($_POST['correction_note']) : '';
 
-// VALIDATION CHANGED: Allow 0.0 liters
+// VALIDATION: Allow 0.0 liters
 if ($farmer_id <= 0 || $qty < 0 || $qty > 5000) {
     echo json_encode([
         'success' => false,
@@ -69,11 +94,11 @@ if ($farmer_result->num_rows === 0) {
 
 $farmer = $farmer_result->fetch_assoc();
 
-// Check if milk already collected today by ANY collector
+// === DATE/ROLE CHANGE: check collection using $collection_date (not today) ===
 $check_sql = "SELECT id, qty, collector_id FROM milk_collections 
              WHERE farmer_id = ? AND collection_date = ?";
 $check_stmt = $conn->prepare($check_sql);
-$check_stmt->bind_param("is", $farmer_id, $today);
+$check_stmt->bind_param("is", $farmer_id, $collection_date);
 $check_stmt->execute();
 $check_result = $check_stmt->get_result();
 
@@ -93,7 +118,8 @@ if ($check_result->num_rows === 0) {
     
     // Add correction reason even for new collections if quantity is 0
     $reason = ($qty == 0) ? $correction_note : '';
-    $stmt->bind_param("iidss", $farmer_id, $collector_id, $qty, $today, $reason);
+    // === DATE/ROLE CHANGE: use $collection_date ===
+    $stmt->bind_param("iidss", $farmer_id, $collector_id, $qty, $collection_date, $reason);
     
     if ($stmt->execute()) {
         // Get collector name
@@ -113,9 +139,10 @@ if ($check_result->num_rows === 0) {
                 'farmer_name' => $farmer['name'],
                 'quantity' => $qty,
                 'route_id' => $route_id,
+                'collection_date' => $collection_date,
                 'is_correction' => false,
                 'collected_by_name' => $collector_name,
-                'is_collected_by_you' => true
+                'is_collected_by_you' => ($collector_id == $user_id)
             ]
         ];
         
@@ -125,7 +152,7 @@ if ($check_result->num_rows === 0) {
             $response_data['message_type'] = 'warning';
         }
         
-        error_log("Milk collection inserted successfully for farmer ID: $farmer_id, Qty: $qty");
+        error_log("Milk collection inserted successfully for farmer ID: $farmer_id, Date: $collection_date, Qty: $qty, By: $user_id ($role)");
     } else {
         $response_data['message'] = "Error collecting milk. Please try again.";
         error_log("Error inserting milk collection: " . $stmt->error);
@@ -140,7 +167,7 @@ if ($check_result->num_rows === 0) {
     if ($existing_qty == 0 && $qty == 0) {
         $response_data = [
             'success' => false,
-            'message' => "This farmer already has 0 liters recorded for today. No change needed.",
+            'message' => "This farmer already has 0 liters recorded for this date. No change needed.",
             'message_type' => 'warning'
         ];
         echo json_encode($response_data);
@@ -190,6 +217,7 @@ if ($check_result->num_rows === 0) {
                     'farmer_name' => $farmer['name'],
                     'quantity' => $qty,
                     'route_id' => $route_id,
+                    'collection_date' => $collection_date,
                     'is_correction' => true,
                     'corrected_by_name' => $collector_name,
                     'is_collected_by_you' => true
@@ -204,7 +232,7 @@ if ($check_result->num_rows === 0) {
                 $response_data['message_type'] = 'warning';
             }
             
-            error_log("Milk quantity updated by same collector from $existing_qty to $qty");
+            error_log("Milk quantity updated by same collector from $existing_qty to $qty on $collection_date");
         } else {
             $response_data['message'] = "Error updating milk quantity.";
             error_log("Error updating milk collection: " . $update_stmt->error);
@@ -274,6 +302,7 @@ if ($check_result->num_rows === 0) {
                     'farmer_name' => $farmer['name'],
                     'quantity' => $qty,
                     'route_id' => $route_id,
+                    'collection_date' => $collection_date,
                     'is_correction' => true,
                     'collected_by_name' => $other_collector_name,
                     'corrected_by_name' => $current_collector_name,
@@ -289,7 +318,7 @@ if ($check_result->num_rows === 0) {
                                           $other_collector_name;
             }
             
-            error_log("Milk collection corrected by different collector from $existing_qty to $qty");
+            error_log("Milk collection corrected by different collector from $existing_qty to $qty on $collection_date");
         } else {
             $response_data['message'] = "Error correcting milk collection.";
             error_log("Error correcting milk collection: " . $update_stmt->error);
@@ -297,9 +326,10 @@ if ($check_result->num_rows === 0) {
     }
 }
 
-// If successful, get updated stats for the dashboard
+// === DATE/ROLE CHANGE: build stats using $collection_date, role-aware ===
+// Stats are only meaningful when a route is selected (dashboard view).
 if ($response_data['success'] && $selected_route_id > 0) {
-    // Count farmers collected TODAY in THIS ROUTE only
+    // Count farmers collected on WORKING DATE in THIS ROUTE
     $today_route_sql = "SELECT COUNT(DISTINCT mc.farmer_id) as farmers, 
                         COALESCE(SUM(mc.qty), 0) as total
                         FROM milk_collections mc
@@ -307,7 +337,7 @@ if ($response_data['success'] && $selected_route_id > 0) {
                         WHERE mc.collection_date = ? 
                         AND f.route_id = ?";
     $today_route_stmt = $conn->prepare($today_route_sql);
-    $today_route_stmt->bind_param("si", $today, $selected_route_id);
+    $today_route_stmt->bind_param("si", $collection_date, $selected_route_id);
     $today_route_stmt->execute();
     $today_route_result = $today_route_stmt->get_result()->fetch_assoc();
     
@@ -323,11 +353,15 @@ if ($response_data['success'] && $selected_route_id > 0) {
     $total_farmers_route = $total_farmers_result['total'] ?? 0;
     $remaining_farmers = max(0, $total_farmers_route - $today_farmers_route);
     
+    // For admin, the "today_farmers" card shows all collectors for that date.
+    // We don't need to add an extra query for it here since the dashboard
+    // re-renders on the next page load; but we can include it for completeness.
     $response_data['stats'] = [
         'today_total' => $today_total,
         'today_farmers_route' => $today_farmers_route,
         'total_farmers_route' => $total_farmers_route,
-        'remaining_farmers' => $remaining_farmers
+        'remaining_farmers' => $remaining_farmers,
+        'collection_date' => $collection_date
     ];
 }
 

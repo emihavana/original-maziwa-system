@@ -1811,6 +1811,9 @@ if ($current_tab == 'debts') {
                 <button class="action-btn" onclick="openModal('addSaleModal')">
                     <i class="fas fa-plus"></i> Record Sale
                 </button>
+                <button class="action-btn" onclick="location.href='collector.php'">
+                    <i class="fa-user-tie"></i> collector page
+                </button>
                 <button class="action-btn"
                     onclick="switchTab('settingsTab', document.querySelector('.tab-btn[onclick*=settingsTab]'), 'settings'); document.getElementById('settingsTab').scrollIntoView({behavior: 'smooth'});">
                     <i class="fas fa-cog"></i> Settings

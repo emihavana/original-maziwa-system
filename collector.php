@@ -32,24 +32,37 @@ if (!isset($_SESSION['user_id']) || empty($_SESSION['user_id'])) {
 }
 
 // Check if user has the correct role
-if ($_SESSION['role'] !== 'collector') {
-    // Redirect based on role - CHANGED FROM admin.php TO index.php
-    if ($_SESSION['role'] === 'admin') {
-        header("Location: index.php");  // CHANGED FROM admin.php
-    } else {
-        // If role is unknown, log out
-        session_destroy();
-        header("Location: login.php");
-    }
+if ($_SESSION['role'] !== 'collector' && $_SESSION['role'] !== 'admin') {
+    session_destroy();
+    header("Location: login.php");
     exit();
 }
+
+// === ADMIN/COLLECTOR DATE CHANGE: role flag ===
+$is_admin = ($_SESSION['role'] === 'admin');
 
 $user_id = $_SESSION['user_id'];
 $collector_id = $user_id; // In your system, collector ID is the same as user ID
 
-// REMOVED: Function to generate farmer ID - collectors cannot add farmers
-
-// REMOVED: Handle add farmer form - collectors cannot add farmers
+// === ADMIN/COLLECTOR DATE CHANGE: admin-only date-change handler ===
+if ($is_admin && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['set_work_date'])) {
+    $new_date = $_POST['work_date'] ?? '';
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $new_date)) {
+        $d = DateTime::createFromFormat('Y-m-d', $new_date);
+        if ($d && $d->format('Y-m-d') === $new_date && $new_date <= date('Y-m-d')) {
+            $_SESSION['admin_work_date'] = $new_date;
+            $_SESSION['message'] = "Working date set to " . date('F j, Y', strtotime($new_date));
+            $_SESSION['message_type'] = "success";
+            $_SESSION['message_time'] = time();
+        } else {
+            $_SESSION['message'] = "Invalid date selected (cannot be in the future)";
+            $_SESSION['message_type'] = "error";
+            $_SESSION['message_time'] = time();
+        }
+    }
+    header("Location: " . $_SERVER['PHP_SELF']);
+    exit();
+}
 
 // Handle route selection
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['select_route'])) {
@@ -82,18 +95,35 @@ $collector_stmt->bind_param("i", $collector_id);
 $collector_stmt->execute();
 $collector_result = $collector_stmt->get_result();
 
-// Check if collector exists
+// === ADMIN/COLLECTOR DATE CHANGE: allow admin without a collector row ===
 if ($collector_result->num_rows === 0) {
-    // Collector not found in database - clear session and redirect
-    session_destroy();
-    header("Location: login.php");
-    exit();
+    if ($is_admin) {
+        // Admin viewing dashboard — no collector record needed
+        $collector = ['name' => $_SESSION['name'] ?? 'Admin', 'id' => $user_id];
+    } else {
+        session_destroy();
+        header("Location: login.php");
+        exit();
+    }
+} else {
+    $collector = $collector_result->fetch_assoc();
 }
 
-$collector = $collector_result->fetch_assoc();
+// === ADMIN/COLLECTOR DATE CHANGE: role-aware working date ===
+if ($is_admin) {
+    $today = $_SESSION['admin_work_date'] ?? date('Y-m-d');
+    // Validate stored date
+    $d = DateTime::createFromFormat('Y-m-d', $today);
+    if (!$d || $d->format('Y-m-d') !== $today || $today > date('Y-m-d')) {
+        $today = date('Y-m-d');
+        $_SESSION['admin_work_date'] = $today;
+    }
+} else {
+    $today = date('Y-m-d'); // Collectors: today only
+}
 
-// Get today's date
-$today = date('Y-m-d');
+// === ADMIN/COLLECTOR DATE CHANGE: is this a past-date view? ===
+$is_past_date = ($today !== date('Y-m-d'));
 
 // Dashboard calculations
 $dashboard_data = [
@@ -137,7 +167,7 @@ if ($selected_route_id > 0) {
     $total_farmers_result = $total_farmers_stmt->get_result()->fetch_assoc();
     $dashboard_data['total_farmers_route'] = $total_farmers_result['total'] ?? 0;
     
-    // Count farmers collected TODAY in THIS ROUTE only
+    // Count farmers collected on WORKING DATE in THIS ROUTE only
     $today_route_sql = "SELECT COUNT(DISTINCT mc.farmer_id) as farmers, 
                         COALESCE(SUM(mc.qty), 0) as total
                         FROM milk_collections mc
@@ -152,13 +182,22 @@ if ($selected_route_id > 0) {
     $dashboard_data['today_farmers_route'] = $today_route_result['farmers'] ?? 0;
     $dashboard_data['today_total'] = $today_route_result['total'] ?? 0;
     
-    // Get total farmers collected today (all routes) for the first card
-    $all_today_sql = "SELECT COUNT(DISTINCT farmer_id) as farmers, 
-                      COALESCE(SUM(qty), 0) as total 
-                      FROM milk_collections 
-                      WHERE collector_id = ? AND collection_date = ?";
-    $all_today_stmt = $conn->prepare($all_today_sql);
-    $all_today_stmt->bind_param("is", $collector_id, $today);
+    // === ADMIN/COLLECTOR DATE CHANGE: admin sees ALL collectors for the date ===
+    if ($is_admin) {
+        $all_today_sql = "SELECT COUNT(DISTINCT farmer_id) as farmers, 
+                          COALESCE(SUM(qty), 0) as total 
+                          FROM milk_collections 
+                          WHERE collection_date = ?";
+        $all_today_stmt = $conn->prepare($all_today_sql);
+        $all_today_stmt->bind_param("s", $today);
+    } else {
+        $all_today_sql = "SELECT COUNT(DISTINCT farmer_id) as farmers, 
+                          COALESCE(SUM(qty), 0) as total 
+                          FROM milk_collections 
+                          WHERE collector_id = ? AND collection_date = ?";
+        $all_today_stmt = $conn->prepare($all_today_sql);
+        $all_today_stmt->bind_param("is", $collector_id, $today);
+    }
     $all_today_stmt->execute();
     $all_today_result = $all_today_stmt->get_result()->fetch_assoc();
     $dashboard_data['today_farmers'] = $all_today_result['farmers'] ?? 0;
@@ -171,13 +210,22 @@ if ($selected_route_id > 0) {
         $dashboard_data['remaining_farmers'] = 0;
     }
 } else {
-    // If no route selected, get overall today's collection
-    $today_sql = "SELECT COUNT(DISTINCT farmer_id) as farmers, 
-                  COALESCE(SUM(qty), 0) as total 
-                  FROM milk_collections 
-                  WHERE collector_id = ? AND collection_date = ?";
-    $today_stmt = $conn->prepare($today_sql);
-    $today_stmt->bind_param("is", $collector_id, $today);
+    // If no route selected, get overall collection for the working date
+    if ($is_admin) {
+        $today_sql = "SELECT COUNT(DISTINCT farmer_id) as farmers, 
+                      COALESCE(SUM(qty), 0) as total 
+                      FROM milk_collections 
+                      WHERE collection_date = ?";
+        $today_stmt = $conn->prepare($today_sql);
+        $today_stmt->bind_param("s", $today);
+    } else {
+        $today_sql = "SELECT COUNT(DISTINCT farmer_id) as farmers, 
+                      COALESCE(SUM(qty), 0) as total 
+                      FROM milk_collections 
+                      WHERE collector_id = ? AND collection_date = ?";
+        $today_stmt = $conn->prepare($today_sql);
+        $today_stmt->bind_param("is", $collector_id, $today);
+    }
     $today_stmt->execute();
     $today_result = $today_stmt->get_result()->fetch_assoc();
     $dashboard_data['today_total'] = $today_result['total'] ?? 0;
@@ -187,7 +235,7 @@ if ($selected_route_id > 0) {
     $dashboard_data['remaining_farmers'] = 0;
 }
 
-// Get farmers for the selected route (for the "Farmers" tab) with today's collection
+// Get farmers for the selected route (for the "Farmers" tab) with working-date collection
 if ($selected_route_id > 0) {
     $all_farmers_sql = "SELECT f.*, r.name as route_name,
                         COALESCE(mc.qty, 0) as today_collected,
@@ -218,7 +266,7 @@ if ($selected_route_id > 0) {
     $all_farmers = [];
 }
 
-// Get all farmers for search (for the "Search" tab) with today's collection
+// Get all farmers for search (for the "Search" tab) with working-date collection
 $search_farmers_sql = "SELECT f.*, r.name as route_name,
                       COALESCE(mc.qty, 0) as today_collected,
                       mc.corrected_by,
@@ -252,1017 +300,9 @@ while ($row = $search_farmers_result->fetch_assoc()) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="icon" type="image/png" href="favicon.ico/ICON SG.png">
     <title>Collector Dashboard - Milk Collection System</title>
-    <style>
-    * {
-        margin: 0;
-        padding: 0;
-        box-sizing: border-box;
-        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    }
+    <link rel="stylesheet" href="assets/collector-styles.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
 
-    :root {
-        --primary: #2c3e50;
-        --secondary: #3498db;
-        --success: #27ae60;
-        --warning: #f39c12;
-        --danger: #e74c3c;
-        --light: #ecf0f1;
-        --dark: #121212;
-        --tab-height: 60px;
-        --bottom-tabs-height: 70px;
-    }
-
-    body {
-        background-color: #121212;
-        color: #e0e0e0;
-        padding-bottom: var(--bottom-tabs-height);
-        -webkit-tap-highlight-color: transparent;
-    }
-
-    .container {
-        max-width: 1400px;
-        margin: 0 auto;
-        padding: 15px;
-    }
-
-    /* Header Styles */
-    .header {
-        background: linear-gradient(135deg, var(--primary), #1a1a2e);
-        color: white;
-        padding: 15px;
-        border-radius: 10px;
-        margin-bottom: 20px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-    }
-
-    .header-content {
-        display: flex;
-        flex-direction: column;
-        gap: 15px;
-    }
-
-    .header-top {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-    }
-
-    .header h1 {
-        font-size: 20px;
-        font-weight: 600;
-        line-height: 1.3;
-    }
-
-    .user-info {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-
-    .user-avatar {
-        width: 40px;
-        height: 40px;
-        background-color: rgba(52, 152, 219, 0.8);
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 18px;
-        font-weight: bold;
-        flex-shrink: 0;
-    }
-
-    .logout-btn {
-        background-color: #e74c3c;
-        color: white;
-        border: none;
-        padding: 10px 20px;
-        border-radius: 8px;
-        cursor: pointer;
-        font-weight: 600;
-        font-size: 14px;
-        transition: all 0.3s;
-        white-space: nowrap;
-        box-shadow: 0 2px 8px rgba(231, 76, 60, 0.3);
-        border: 2px solid rgba(255, 255, 255, 0.1);
-    }
-
-    .logout-btn:hover {
-        background-color: #c0392b;
-        transform: translateY(-2px);
-        box-shadow: 0 4px 12px rgba(231, 76, 60, 0.4);
-    }
-
-    .user-details {
-        font-size: 13px;
-        opacity: 0.9;
-    }
-
-    /* Route Selector Button */
-    .route-selector-btn {
-        background: #1e1e1e;
-        color: var(--secondary);
-        border: 2px solid #3498db;
-        padding: 12px 20px;
-        border-radius: 8px;
-        cursor: pointer;
-        font-weight: 600;
-        font-size: 16px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        margin: 15px auto;
-        width: 100%;
-        max-width: 400px;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
-        transition: all 0.3s;
-    }
-
-    .route-selector-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
-        background: #252525;
-    }
-
-    .route-selector-btn .route-icon {
-        font-size: 20px;
-    }
-
-    .current-route-info {
-        text-align: center;
-        margin-bottom: 20px;
-        padding: 10px;
-        background: #1e1e1e;
-        border-radius: 8px;
-        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
-        border: 1px solid #333;
-    }
-
-    .current-route-info h3 {
-        color: var(--secondary);
-        margin-bottom: 5px;
-        font-size: 18px;
-    }
-
-    .route-stats {
-        display: flex;
-        justify-content: center;
-        gap: 20px;
-        margin-top: 10px;
-        font-size: 14px;
-        color: #b0b0b0;
-    }
-
-    .route-stat {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-    }
-
-    .route-stat-value {
-        font-weight: 600;
-        color: var(--secondary);
-        font-size: 16px;
-    }
-
-    .route-stat-label {
-        font-size: 12px;
-        color: #888;
-    }
-
-    /* Bottom Tabs Navigation */
-    .bottom-tabs {
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        background: #1e1e1e;
-        display: flex;
-        border-top: 1px solid #333;
-        z-index: 1000;
-        height: var(--bottom-tabs-height);
-        box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.3);
-    }
-
-    .bottom-tab {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 10px 5px;
-        cursor: pointer;
-        text-decoration: none;
-        color: #b0b0b0;
-        transition: all 0.3s;
-        min-width: 0;
-        position: relative;
-    }
-
-    .bottom-tab.active {
-        color: var(--secondary);
-        background-color: #252525;
-    }
-
-    .bottom-tab.active::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 3px;
-        background-color: var(--secondary);
-    }
-
-    .tab-icon {
-        font-size: 20px;
-        margin-bottom: 4px;
-    }
-
-    .tab-label {
-        font-size: 12px;
-        font-weight: 500;
-        text-align: center;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        width: 100%;
-    }
-
-    /* Top Tabs (Hidden on mobile) */
-    .tabs {
-        display: none;
-    }
-
-    /* Card Grid */
-    .card-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-        gap: 15px;
-        margin-bottom: 25px;
-    }
-
-    .card {
-        background: #1e1e1e;
-        border-radius: 10px;
-        padding: 20px;
-        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-        transition: transform 0.3s, box-shadow 0.3s;
-        border-top: 4px solid var(--secondary);
-        min-height: 120px;
-        border: 1px solid #333;
-    }
-
-    .card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
-        background: #252525;
-    }
-
-    .card-title {
-        font-size: 12px;
-        color: #a0a0a0;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        margin-bottom: 8px;
-        font-weight: 600;
-    }
-
-    .card-value {
-        font-size: 24px;
-        font-weight: 700;
-        color: #e0e0e0;
-        margin-bottom: 5px;
-        line-height: 1.2;
-    }
-
-    .card-icon {
-        font-size: 30px;
-        color: var(--secondary);
-        margin-bottom: 10px;
-    }
-
-    /* Farmers Table */
-    .table-container {
-        background: #1e1e1e;
-        border-radius: 10px;
-        overflow: hidden;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-        margin-bottom: 25px;
-        overflow-x: auto;
-        border: 1px solid #333;
-    }
-
-    .table-container::-webkit-scrollbar {
-        height: 4px;
-    }
-
-    .table-container::-webkit-scrollbar-track {
-        background: #333;
-    }
-
-    .table-container::-webkit-scrollbar-thumb {
-        background: #555;
-        border-radius: 2px;
-    }
-
-    table {
-        width: 100%;
-        border-collapse: collapse;
-        min-width: 400px;
-    }
-
-    thead {
-        background-color: #2c3e50;
-        color: white;
-    }
-
-    th {
-        padding: 12px 15px;
-        text-align: left;
-        font-weight: 600;
-        font-size: 14px;
-        white-space: nowrap;
-        border-bottom: 2px solid #444;
-    }
-
-    tbody tr {
-        border-bottom: 1px solid #333;
-        transition: background-color 0.2s;
-    }
-
-    tbody tr:hover {
-        background-color: #252525;
-    }
-
-    td {
-        padding: 12px 15px;
-        color: #e0e0e0;
-        font-size: 14px;
-    }
-
-    .status-badge {
-        padding: 4px 10px;
-        border-radius: 20px;
-        font-size: 12px;
-        font-weight: 600;
-        display: inline-block;
-    }
-
-    .collected {
-        background-color: #2d4a2d;
-        color: #90ee90;
-    }
-
-    .pending {
-        background-color: #4a3d1a;
-        color: #ffd700;
-    }
-
-    .action-btn {
-        padding: 8px 15px;
-        border: none;
-        border-radius: 6px;
-        cursor: pointer;
-        font-weight: 500;
-        font-size: 13px;
-        transition: all 0.3s;
-        white-space: nowrap;
-        margin: 2px;
-    }
-
-    .collect-btn {
-        background-color: var(--success);
-        color: white;
-    }
-
-    .collect-btn:hover {
-        background-color: #219653;
-        transform: translateY(-1px);
-        box-shadow: 0 2px 8px rgba(39, 174, 96, 0.3);
-    }
-
-    .collect-btn:disabled {
-        background-color: #555;
-        cursor: not-allowed;
-    }
-
-    .correct-btn {
-        background-color: var(--warning);
-        color: white;
-    }
-
-    .correct-btn:hover {
-        background-color: #e67e22;
-        transform: translateY(-1px);
-        box-shadow: 0 2px 8px rgba(243, 156, 18, 0.3);
-    }
-
-    .add-btn {
-        background-color: var(--secondary);
-        color: white;
-    }
-
-    .add-btn:hover {
-        background-color: #2980b9;
-        transform: translateY(-1px);
-        box-shadow: 0 2px 8px rgba(52, 152, 219, 0.3);
-    }
-
-    /* Search Box */
-    .search-box {
-        margin-bottom: 20px;
-    }
-
-    .search-input {
-        width: 100%;
-        padding: 12px 15px;
-        background-color: #2d2d2d;
-        border: 2px solid #444;
-        border-radius: 8px;
-        font-size: 16px;
-        transition: border-color 0.3s;
-        color: #e0e0e0;
-    }
-
-    .search-input:focus {
-        outline: none;
-        border-color: var(--secondary);
-    }
-
-    /* Modal Styles */
-    .modal-overlay {
-        display: none;
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background-color: rgba(0, 0, 0, 0.8);
-        z-index: 1100;
-        align-items: center;
-        justify-content: center;
-        padding: 20px;
-    }
-
-    .modal-content {
-        background-color: #1e1e1e;
-        border-radius: 12px;
-        width: 100%;
-        max-width: 500px;
-        max-height: 90vh;
-        overflow-y: auto;
-        padding: 20px;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-        animation: modalSlideIn 0.3s ease-out;
-        border: 1px solid #444;
-    }
-
-    @keyframes modalSlideIn {
-        from {
-            opacity: 0;
-            transform: translateY(-50px);
-        }
-
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-
-    .modal-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 20px;
-        position: sticky;
-        top: 0;
-        background: #1e1e1e;
-        padding: 10px 0;
-        z-index: 1;
-    }
-
-    .modal-header h3 {
-        color: var(--secondary);
-        font-size: 20px;
-    }
-
-    .close-modal {
-        background: none;
-        border: none;
-        font-size: 24px;
-        cursor: pointer;
-        color: #a0a0a0;
-        line-height: 1;
-        padding: 0;
-        width: 30px;
-        height: 30px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .close-modal:hover {
-        color: var(--secondary);
-    }
-
-    /* Route Selection Modal Specific */
-    .route-modal-content {
-        max-width: 600px;
-    }
-
-    .route-list {
-        display: grid;
-        gap: 10px;
-        margin-top: 15px;
-    }
-
-    .route-item {
-        background: #2d2d2d;
-        border: 2px solid #444;
-        border-radius: 8px;
-        padding: 15px;
-        cursor: pointer;
-        transition: all 0.3s;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-    }
-
-    .route-item:hover {
-        background: #3d3d3d;
-        border-color: var(--secondary);
-    }
-
-    .route-item.active {
-        background: var(--secondary);
-        color: white;
-        border-color: var(--secondary);
-    }
-
-    .route-item.active .route-stats-small {
-        color: rgba(255, 255, 255, 0.9);
-    }
-
-    .route-name {
-        font-weight: 600;
-        font-size: 16px;
-    }
-
-    .route-stats-small {
-        font-size: 12px;
-        color: #b0b0b0;
-        display: flex;
-        gap: 10px;
-    }
-
-    .route-stat-small {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-    }
-
-    .form-group {
-        margin-bottom: 15px;
-    }
-
-    .form-group label {
-        display: block;
-        margin-bottom: 6px;
-        font-weight: 500;
-        color: #b0b0b0;
-        font-size: 14px;
-    }
-
-    .form-group input,
-    .form-group textarea,
-    .form-group select {
-        width: 100%;
-        padding: 10px 12px;
-        background-color: #2d2d2d;
-        border: 2px solid #444;
-        border-radius: 8px;
-        font-size: 16px;
-        color: #e0e0e0;
-    }
-
-    .form-group input:focus,
-    .form-group textarea:focus,
-    .form-group select:focus {
-        outline: none;
-        border-color: var(--secondary);
-    }
-
-    .form-group input[readonly] {
-        background-color: #333;
-        color: #999;
-        cursor: not-allowed;
-    }
-
-    .submit-btn {
-        background-color: var(--secondary);
-        color: white;
-        border: none;
-        padding: 12px;
-        border-radius: 8px;
-        font-size: 16px;
-        font-weight: 600;
-        cursor: pointer;
-        width: 100%;
-        transition: all 0.3s;
-        margin-top: 10px;
-    }
-
-    .submit-btn:hover {
-        background-color: #2980b9;
-        transform: translateY(-2px);
-        box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
-    }
-
-    /* Message Alert */
-    .alert {
-        padding: 12px 15px;
-        border-radius: 8px;
-        margin-bottom: 20px;
-        font-weight: 500;
-        font-size: 14px;
-        opacity: 1;
-        transition: opacity 0.5s ease-out;
-    }
-
-    .alert.auto-hide {
-        animation: fadeOut 0.5s ease-out 5s forwards;
-    }
-
-    @keyframes fadeOut {
-        from {
-            opacity: 1;
-        }
-
-        to {
-            opacity: 0;
-            display: none;
-        }
-    }
-
-    .alert-success {
-        background-color: #2d4a2d;
-        color: #90ee90;
-        border: 1px solid #3a5a3a;
-    }
-
-    .alert-error {
-        background-color: #4a2d2d;
-        color: #ff6b6b;
-        border: 1px solid #5a3a3a;
-    }
-
-    .alert-warning {
-        background-color: #4a3d1a;
-        color: #ffd700;
-        border: 1px solid #5a4d2a;
-    }
-
-    /* Tab Content */
-    .tab-content {
-        display: none;
-        animation: fadeIn 0.3s ease-out;
-    }
-
-    @keyframes fadeIn {
-        from {
-            opacity: 0;
-        }
-
-        to {
-            opacity: 1;
-        }
-    }
-
-    .tab-content.active {
-        display: block;
-    }
-
-    /* Collected By Info */
-    .collected-by {
-        font-size: 12px;
-        color: #b0b0b0;
-        margin-top: 5px;
-        padding: 3px 8px;
-        background: #2d2d2d;
-        border-radius: 4px;
-        display: inline-block;
-    }
-
-    .collected-by.you {
-        background: #1a365d;
-        color: #63b3ed;
-    }
-
-    /* Add Farmer Button - REMOVED */
-
-    /* Empty State */
-    .empty-state {
-        text-align: center;
-        padding: 40px 20px;
-        color: #a0a0a0;
-    }
-
-    .empty-state-icon {
-        font-size: 48px;
-        margin-bottom: 15px;
-        opacity: 0.5;
-    }
-
-    /* Animation */
-    @keyframes slideIn {
-        from {
-            transform: translateX(100%);
-            opacity: 0;
-        }
-
-        to {
-            transform: translateX(0);
-            opacity: 1;
-        }
-    }
-
-    @keyframes slideOut {
-        from {
-            transform: translateX(0);
-            opacity: 1;
-        }
-
-        to {
-            transform: translateX(100%);
-            opacity: 0;
-        }
-    }
-
-    /* Responsive - Mobile optimizations */
-    @media (max-width: 767px) {
-        .header-top {
-            flex-direction: column;
-            gap: 15px;
-            align-items: flex-start;
-        }
-
-        .user-info {
-            width: 100%;
-            justify-content: space-between;
-        }
-
-        .logout-btn {
-            padding: 10px 25px;
-            font-size: 15px;
-            font-weight: 600;
-        }
-
-        .table-container {
-            margin-left: -15px;
-            margin-right: -15px;
-            border-radius: 0;
-        }
-
-        .table-container h3 {
-            padding-left: 15px !important;
-        }
-
-        .modal-content {
-            padding: 15px;
-        }
-
-        .modal-header h3 {
-            font-size: 18px;
-        }
-
-        .action-btn {
-            padding: 6px 12px;
-            font-size: 12px;
-        }
-
-        th,
-        td {
-            padding: 10px 12px;
-        }
-
-        .user-details div {
-            font-size: 12px;
-        }
-
-        /* Hide phone and route columns on mobile */
-        th:nth-child(3),
-        td:nth-child(3),
-        th:nth-child(4),
-        td:nth-child(4) {
-            display: none !important;
-        }
-
-        /* Adjust table width for mobile */
-        table {
-            min-width: 350px;
-        }
-
-        th,
-        td {
-            font-size: 13px;
-        }
-
-        .card-value {
-            font-size: 20px;
-        }
-
-        /* REMOVED: Add farmer button mobile styles */
-
-    }
-
-    @media (min-width: 768px) {
-        .container {
-            padding: 20px;
-        }
-
-        .header {
-            padding: 20px;
-        }
-
-        .header h1 {
-            font-size: 24px;
-        }
-
-        .card-grid {
-            grid-template-columns: repeat(4, 1fr);
-            gap: 20px;
-        }
-
-        .card {
-            min-height: 140px;
-        }
-
-        .card-value {
-            font-size: 28px;
-        }
-
-        .bottom-tabs {
-            display: none;
-        }
-
-        .tabs {
-            display: flex;
-            background-color: #1e1e1e;
-            border-radius: 10px;
-            overflow: hidden;
-            margin-bottom: 30px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-            border: 1px solid #333;
-        }
-
-        .tab {
-            flex: 1;
-            padding: 18px 30px;
-            cursor: pointer;
-            font-weight: 500;
-            font-size: 16px;
-            transition: all 0.3s;
-            border-bottom: 3px solid transparent;
-            text-align: center;
-            color: #b0b0b0;
-        }
-
-        .tab.active {
-            background-color: #252525;
-            color: var(--secondary);
-            border-bottom: 3px solid var(--secondary);
-        }
-
-        .tab:hover:not(.active) {
-            background-color: #252525;
-            color: var(--secondary);
-        }
-
-        body {
-            padding-bottom: 0;
-        }
-
-        .route-selector-btn {
-            margin: 20px auto;
-            font-size: 18px;
-            padding: 15px 25px;
-        }
-
-        .route-item {
-            padding: 20px;
-        }
-
-        .route-name {
-            font-size: 18px;
-        }
-
-        /* Show all columns on desktop */
-        th:nth-child(3),
-        td:nth-child(3),
-        th:nth-child(4),
-        td:nth-child(4) {
-            display: table-cell !important;
-        }
-    }
-
-    @media (min-width: 1024px) {
-        .container {
-            padding: 30px;
-        }
-
-        .header {
-            padding: 25px 30px;
-        }
-
-        .header h1 {
-            font-size: 28px;
-        }
-
-        .card-grid {
-            gap: 25px;
-        }
-
-        .card {
-            padding: 25px;
-        }
-
-        .card-value {
-            font-size: 32px;
-        }
-    }
-
-    /* Added for AJAX functionality */
-    .spinner {
-        display: none;
-        width: 20px;
-        height: 20px;
-        border: 3px solid rgba(255, 255, 255, .3);
-        border-radius: 50%;
-        border-top-color: white;
-        animation: spin 1s ease-in-out infinite;
-        margin-right: 8px;
-    }
-
-    @keyframes spin {
-        to {
-            transform: rotate(360deg);
-        }
-    }
-
-    /* Success/Error message styles for API responses */
-    .api-message {
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        padding: 15px 20px;
-        border-radius: 8px;
-        color: white;
-        font-weight: 500;
-        z-index: 2000;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-        animation: slideInRight 0.3s ease-out;
-        max-width: 400px;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-    }
-
-    .api-message.success {
-        background-color: var(--success);
-    }
-
-    .api-message.error {
-        background-color: var(--danger);
-    }
-
-    .api-message.warning {
-        background-color: var(--warning);
-    }
-
-    @keyframes slideInRight {
-        from {
-            transform: translateX(100%);
-            opacity: 0;
-        }
-
-        to {
-            transform: translateX(0);
-            opacity: 1;
-        }
-    }
-
-    @keyframes slideOutRight {
-        from {
-            transform: translateX(0);
-            opacity: 1;
-        }
-
-        to {
-            transform: translateX(100%);
-            opacity: 0;
-        }
-    }
-    </style>
 </head>
 
 <body>
@@ -1277,26 +317,78 @@ while ($row = $search_farmers_result->fetch_assoc()) {
                         <div class="user-details">
                             <div style="font-weight: 600; font-size: 14px;">
                                 <?php echo htmlspecialchars($collector['name']); ?></div>
-                            <div>Collector ID: COL<?php echo str_pad($collector_id, 4, '0', STR_PAD_LEFT); ?></div>
                         </div>
+
+                        <?php if ($is_admin): ?>
+                        <!-- === ADMIN: Back to Admin Dashboard + Exit Past Date === -->
+                        <button class="back-admin-btn" onclick="location.href='index.php'">
+                            <span style="margin-right: 5px;"></span> Back to Admin
+                        </button>
+                        <?php if ($is_past_date): ?>
+                        <form method="POST" style="display:inline;">
+                            <input type="hidden" name="set_work_date" value="1">
+                            <input type="hidden" name="work_date" value="<?php echo date('Y-m-d'); ?>">
+                            <button type="submit" class="exit-past-btn" title="Return to today's records">
+                                Back to Today
+                            </button>
+                        </form>
+                        <?php endif; ?>
+                        <?php endif; ?>
+
                         <button class="logout-btn" onclick="location.href='logout.php'">
-                            <span style="margin-right: 5px;">🚪</span> Logout
+                            <span style="margin-right: 5px;"></span> Logout
                         </button>
                     </div>
                 </div>
                 <div style="font-size: 14px; opacity: 0.9; text-align: center;">
-                    <?php echo date('F j, Y'); ?>
+                    <?php if ($is_past_date): ?>
+                    <span style="color:#f39c12; font-weight:600;">
+                        Viewing: <?php echo date('l, F j, Y', strtotime($today)); ?>
+                    </span>
+                    <?php else: ?>
+                    <?php echo date('l, F j, Y', strtotime($today)); ?>
+                    <?php endif; ?>
                 </div>
+                <!-- === ADMIN/COLLECTOR DATE CHANGE: admin-only date bar === -->
+                <?php if ($is_admin): ?>
+                <div class="admin-date-bar">
+                    <form method="POST">
+                        <input type="hidden" name="set_work_date" value="1">
+                        <label for="workDateInput"
+                            style="font-size:13px; opacity:0.9; display:inline-flex; align-items:center; gap:6px;">
+                            <i data-lucide="calendar"></i>
+                            <span>Working date:</span>
+                        </label>
+                        <input id="workDateInput" type="date" name="work_date"
+                            value="<?php echo htmlspecialchars($today); ?>" max="<?php echo date('Y-m-d'); ?>">
+                        <button type="submit">Go</button>
+                        <?php if ($is_past_date): ?>
+                        <span class="past-date-badge">
+                            <i data-lucide="alert-triangle"></i>
+                            <span>EDITING PAST RECORD: <?php echo date('M j, Y', strtotime($today)); ?></span>
+                        </span>
+                        <?php endif; ?>
+                    </form>
+                </div>
+                <?php endif; ?>
             </div>
         </div>
 
         <!-- Desktop Navigation Tabs -->
         <div class="tabs">
-            <div class="tab active" onclick="switchTab('dashboard')">Dashboard</div>
-            <div class="tab" onclick="switchTab('farmers')">Farmers Collection</div>
-            <div class="tab" onclick="switchTab('search')">Quick Search</div>
+            <div class="tab active" onclick="switchTab('dashboard')">
+                <i data-lucide="bar-chart-3"></i>
+                <span>Dashboard</span>
+            </div>
+            <div class="tab" onclick="switchTab('farmers')">
+                <i data-lucide="users"></i>
+                <span>Farmers Collection</span>
+            </div>
+            <div class="tab" onclick="switchTab('search')">
+                <i data-lucide="search"></i>
+                <span>Quick Search</span>
+            </div>
         </div>
-
         <!-- Messages -->
         <?php if (isset($_SESSION['message'])): 
             $message_time = $_SESSION['message_time'] ?? 0;
@@ -1317,13 +409,13 @@ while ($row = $search_farmers_result->fetch_assoc()) {
         <div id="dashboard" class="tab-content active">
             <!-- Route Selector Button -->
             <button class="route-selector-btn" onclick="openRouteModal()">
-                <span class="route-icon">📍</span>
+                <span class="route-icon"><i data-lucide="map-pin"></i></span>
                 <?php if ($selected_route_id > 0): ?>
                 <span>Current Route: <?php echo htmlspecialchars($selected_route_name); ?></span>
                 <?php else: ?>
                 <span>Select a Route to Begin Collection</span>
                 <?php endif; ?>
-                <span class="route-icon">▼</span>
+                <span class="route-icon"><i data-lucide="chevron-down"></i></span>
             </button>
 
             <?php if ($selected_route_id > 0): ?>
@@ -1333,7 +425,8 @@ while ($row = $search_farmers_result->fetch_assoc()) {
                 <div class="route-stats">
                     <div class="route-stat">
                         <span class="route-stat-value"><?php echo $dashboard_data['today_farmers_route']; ?></span>
-                        <span class="route-stat-label">Collected Today</span>
+                        <span class="route-stat-label">Collected
+                            <?php echo $is_past_date ? 'That Day' : 'Today'; ?></span>
                     </div>
                     <div class="route-stat">
                         <span class="route-stat-value"><?php echo $dashboard_data['total_farmers_route']; ?></span>
@@ -1350,30 +443,31 @@ while ($row = $search_farmers_result->fetch_assoc()) {
             <!-- Dashboard Cards -->
             <div class="card-grid">
                 <div class="card">
-                    <div class="card-icon">🥛</div>
-                    <div class="card-title">Today's Milk Collected</div>
+                    <div class="card-icon"><i data-lucide="milk"></i></div>
+                    <div class="card-title">
+                        <?php echo $is_past_date ? "Milk Collected ({$today})" : "Today's Milk Collected"; ?></div>
                     <div class="card-value" id="todayTotal">
                         <?php echo number_format($dashboard_data['today_total'], 2); ?> L</div>
                     <div style="font-size: 12px; color: #a0a0a0;">in current route</div>
                 </div>
 
                 <div class="card">
-                    <div class="card-icon">👨‍🌾</div>
-                    <div class="card-title">Farmers Collected Today</div>
+                    <div class="card-icon"><i data-lucide="user-check"></i></div>
+                    <div class="card-title">Farmers Collected <?php echo $is_past_date ? 'That Day' : 'Today'; ?></div>
                     <div class="card-value" id="todayFarmersRoute"><?php echo $dashboard_data['today_farmers_route']; ?>
                     </div>
                     <div style="font-size: 12px; color: #a0a0a0;">(this route)</div>
                 </div>
 
                 <div class="card">
-                    <div class="card-icon">📍</div>
+                    <div class="card-icon"><i data-lucide="map-pin"></i></div>
                     <div class="card-title">Total Farmers in Route</div>
                     <div class="card-value" id="totalFarmersRoute"><?php echo $dashboard_data['total_farmers_route']; ?>
                     </div>
                 </div>
 
                 <div class="card">
-                    <div class="card-icon">⏳</div>
+                    <div class="card-icon"><i data-lucide="hourglass"></i></div>
                     <div class="card-title">Remaining Farmers</div>
                     <div class="card-value" id="remainingFarmers"><?php echo $dashboard_data['remaining_farmers']; ?>
                     </div>
@@ -1384,7 +478,6 @@ while ($row = $search_farmers_result->fetch_assoc()) {
         <!-- Farmers Tab (Excel-like view) - NOW SHOWING ONLY SELECTED ROUTE -->
         <div id="farmers" class="tab-content">
             <?php if ($selected_route_id > 0): ?>
-            <!-- REMOVED: Add Farmer Button Section -->
             <div
                 style="margin-bottom: 20px; padding: 15px; background: #1e1e1e; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.2); border: 1px solid #333;">
                 <h3 style="color: var(--secondary); font-size: 18px; margin-bottom: 5px;">
@@ -1392,6 +485,10 @@ while ($row = $search_farmers_result->fetch_assoc()) {
                 </h3>
                 <p style="color: #a0a0a0; font-size: 14px;">
                     Total: <?php echo count($all_farmers); ?> farmers
+                    <?php if ($is_past_date): ?>
+                    &nbsp;·&nbsp;<span style="color:#f39c12; font-weight:600;">Viewing
+                        <?php echo date('M j, Y', strtotime($today)); ?></span>
+                    <?php endif; ?>
                 </p>
             </div>
 
@@ -1403,7 +500,8 @@ while ($row = $search_farmers_result->fetch_assoc()) {
                             <th>Name</th>
                             <th class="mobile-hide">Route</th>
                             <th class="mobile-hide">Phone</th>
-                            <th>Today's Collection</th>
+                            <th><?php echo $is_past_date ? 'Collection (' . date('M j', strtotime($today)) . ')' : "Today's Collection"; ?>
+                            </th>
                             <th>Action</th>
                         </tr>
                     </thead>
@@ -1484,6 +582,9 @@ while ($row = $search_farmers_result->fetch_assoc()) {
                 <?php if ($selected_route_id > 0): ?>
                 <h3 style="padding: 15px 15px 10px; color: var(--secondary); font-size: 18px;">
                     Searching in: <?php echo htmlspecialchars($selected_route_name); ?>
+                    <?php if ($is_past_date): ?>
+                    &nbsp;·&nbsp;<span style="color:#f39c12;">(<?php echo date('M j, Y', strtotime($today)); ?>)</span>
+                    <?php endif; ?>
                 </h3>
 
                 <table id="searchTable">
@@ -1493,7 +594,8 @@ while ($row = $search_farmers_result->fetch_assoc()) {
                             <th>Name</th>
                             <th class="mobile-hide">Route</th>
                             <th class="mobile-hide">Phone</th>
-                            <th>Today's Collection</th>
+                            <th><?php echo $is_past_date ? 'Collection (' . date('M j', strtotime($today)) . ')' : "Today's Collection"; ?>
+                            </th>
                             <th>Action</th>
                         </tr>
                     </thead>
@@ -1578,15 +680,15 @@ while ($row = $search_farmers_result->fetch_assoc()) {
     <!-- Bottom Tabs Navigation -->
     <div class="bottom-tabs">
         <a href="#dashboard" class="bottom-tab active" onclick="switchTab('dashboard'); return false;">
-            <div class="tab-icon">📊</div>
+            <div class="tab-icon"><i data-lucide="bar-chart-3"></i></div>
             <div class="tab-label">Dashboard</div>
         </a>
         <a href="#farmers" class="bottom-tab" onclick="switchTab('farmers'); return false;">
-            <div class="tab-icon">👨‍🌾</div>
+            <div class="tab-icon"><i data-lucide="users"></i></div>
             <div class="tab-label">Farmers</div>
         </a>
         <a href="#search" class="bottom-tab" onclick="switchTab('search'); return false;">
-            <div class="tab-icon">🔍</div>
+            <div class="tab-icon"><i data-lucide="search"></i></div>
             <div class="tab-label">Search</div>
         </a>
     </div>
@@ -1612,7 +714,7 @@ while ($row = $search_farmers_result->fetch_assoc()) {
                     $route_farmers_result = $route_farmers_stmt->get_result()->fetch_assoc();
                     $total_farmers = $route_farmers_result['total'] ?? 0;
                     
-                    // Get today's collected count for this route
+                    // Get working-date collected count for this route
                     $route_collected_sql = "SELECT COUNT(DISTINCT mc.farmer_id) as collected 
                                             FROM milk_collections mc
                                             INNER JOIN farmers f ON mc.farmer_id = f.id
@@ -1663,6 +765,8 @@ while ($row = $search_farmers_result->fetch_assoc()) {
             <form id="collectForm" onsubmit="submitCollection(event)">
                 <input type="hidden" name="farmer_id" id="modalFarmerId">
                 <input type="hidden" name="route_id" id="modalRouteId">
+                <!-- === ADMIN/COLLECTOR DATE CHANGE: send working date === -->
+                <input type="hidden" name="collection_date" value="<?php echo htmlspecialchars($today); ?>">
 
                 <div class="form-group">
                     <label>Farmer Name</label>
@@ -1677,7 +781,12 @@ while ($row = $search_farmers_result->fetch_assoc()) {
 
                 <div class="form-group">
                     <label>Collection Date</label>
-                    <input type="text" value="<?php echo date('F j, Y'); ?>" readonly>
+                    <input type="text" value="<?php echo date('F j, Y', strtotime($today)); ?>" readonly>
+                    <?php if ($is_past_date): ?>
+                    <div style="margin-top:6px; font-size:12px; color:#f39c12; font-weight:600;">
+                        ⚠️ Editing past record for <?php echo date('M j, Y', strtotime($today)); ?>
+                    </div>
+                    <?php endif; ?>
                 </div>
 
                 <div class="form-group">
@@ -1694,7 +803,12 @@ while ($row = $search_farmers_result->fetch_assoc()) {
         </div>
     </div>
 
-    <!-- REMOVED: Add Farmer Modal - Collectors cannot add farmers -->
+    <!-- === ADMIN/COLLECTOR DATE CHANGE: pass role & date to JS === -->
+    <script>
+    const IS_ADMIN = <?php echo $is_admin ? 'true' : 'false'; ?>;
+    const WORK_DATE = "<?php echo $today; ?>";
+    const SERVER_TODAY = "<?php echo date('Y-m-d'); ?>";
+    </script>
 
     <script>
     // API endpoint for milk collection
@@ -1852,8 +966,6 @@ while ($row = $search_farmers_result->fetch_assoc()) {
         submitBtn.disabled = false;
         spinner.style.display = 'none';
     }
-
-    // REMOVED: Add Farmer Modal functions - collectors cannot add farmers
 
     // Close modals when clicking outside
     document.getElementById('routeModal')?.addEventListener('click', function(e) {
@@ -2051,6 +1163,12 @@ while ($row = $search_farmers_result->fetch_assoc()) {
         const form = document.getElementById('collectForm');
         const farmerId = currentFarmerData.id;
         const formData = new FormData(form);
+
+        // === ADMIN/COLLECTOR DATE CHANGE: extra client-side safety ===
+        // Collectors should never send a date other than today.
+        if (!IS_ADMIN) {
+            formData.set('collection_date', SERVER_TODAY);
+        }
 
         // Show loading spinner
         const submitBtn = document.getElementById('modalSubmitBtn');
@@ -2361,6 +1479,15 @@ while ($row = $search_farmers_result->fetch_assoc()) {
             else ctx.clearRect(0, 0, canvas.width, canvas.height);
         })();
     }
+    document.addEventListener('DOMContentLoaded', () => {
+        lucide.createIcons();
+    });
+
+    document.getElementById('workDateInput')?.addEventListener('change', function() {
+        if (this.value) {
+            this.form.submit();
+        }
+    });
     </script>
 
 </body>
