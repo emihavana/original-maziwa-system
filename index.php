@@ -978,10 +978,11 @@ if (!empty($search_query)) {
 $total_pages = ceil($total_farmers_count / $records_per_page);
 
 // Get collectors list
-$collectors_sql = "SELECT id, username, name, phone, created_at, is_active 
-                   FROM users 
-                   WHERE role = 'collector' 
-                   ORDER BY name";
+// Get collectors list (collectors and the admin account)
+$collectors_sql = "SELECT id, username, name, phone, created_at, is_active, role
+                   FROM users
+                   WHERE role IN ('collector', 'admin')
+                   ORDER BY (role = 'admin') DESC, name";
 $collectors_stmt = $conn->prepare($collectors_sql);
 $collectors = [];
 if ($collectors_stmt) {
@@ -1017,7 +1018,7 @@ if ($sales_stmt) {
 }
 
 // Today's summary
-$today_summary_sql = "SELECT 
+$today_summary_sql = "SELECT
                       DATE(collection_date) as collection_day,
                       collector_id,
                       u.name as collector_name,
@@ -1025,7 +1026,7 @@ $today_summary_sql = "SELECT
                       COUNT(DISTINCT farmer_id) as farmers_count
                       FROM milk_collections mc
                       JOIN users u ON mc.collector_id = u.id
-                      WHERE u.role = 'collector' 
+                      WHERE u.role IN ('collector', 'admin')
                       AND DATE(mc.collection_date) = ?
                       GROUP BY DATE(mc.collection_date), mc.collector_id, u.name
                       ORDER BY total_collection DESC";
@@ -1098,15 +1099,13 @@ if ($view_farmer_id > 0) {
         }
         $farmer_stmt->close();
     }
-}
-
-// Get collector profile
+}// Get collector profile (collectors and the admin account)
 $collector_profile = null;
 $collector_daily_history = null;
 if ($view_collector_id > 0) {
-    $collector_sql = "SELECT id, username, name, phone, created_at, is_active 
-                      FROM users 
-                      WHERE id = ? AND role = 'collector'";
+    $collector_sql = "SELECT id, username, name, phone, created_at, is_active, role
+                      FROM users
+                      WHERE id = ? AND role IN ('collector', 'admin')";
     $collector_stmt = $conn->prepare($collector_sql);
 
     if ($collector_stmt) {
@@ -1119,24 +1118,24 @@ if ($view_collector_id > 0) {
         $collector_stmt->close();
     }
 
-   $collector_daily_sql = "SELECT 
-                            DATE(collection_date) AS collection_day,
-                            SUM(qty) AS daily_total,
-                            COUNT(DISTINCT farmer_id) AS farmers_count
-                        FROM milk_collections
-                        WHERE collector_id = ?
-                        AND DATE_FORMAT(collection_date, '%Y-%m') = ?
-                        GROUP BY DATE(collection_date)
-                        ORDER BY collection_day DESC";
+    $collector_daily_sql = "SELECT
+                                DATE(collection_date) AS collection_day,
+                                SUM(qty) AS daily_total,
+                                COUNT(DISTINCT farmer_id) AS farmers_count
+                            FROM milk_collections
+                            WHERE collector_id = ?
+                            AND DATE_FORMAT(collection_date, '%Y-%m') = ?
+                            GROUP BY DATE(collection_date)
+                            ORDER BY collection_day DESC";
+    $collector_daily_stmt = $conn->prepare($collector_daily_sql);
 
-$collector_daily_stmt = $conn->prepare($collector_daily_sql);
-
-if ($collector_daily_stmt) {
-    $collector_daily_stmt->bind_param("is", $view_collector_id, $current_month);
-    $collector_daily_stmt->execute();
-    $collector_daily_history = $collector_daily_stmt->get_result();
-    $collector_daily_stmt->close();
-}}
+    if ($collector_daily_stmt) {
+        $collector_daily_stmt->bind_param("is", $view_collector_id, $current_month);
+        $collector_daily_stmt->execute();
+        $collector_daily_history = $collector_daily_stmt->get_result();
+        $collector_daily_stmt->close();
+    }
+}
 
 $first_day_of_month = date('Y-m-01');
 $last_day_of_month = date('Y-m-t');
@@ -2437,7 +2436,11 @@ if ($current_tab == 'debts') {
                             <tbody>
                                 <?php foreach ($collectors as $collector): ?>
                                 <tr id="collectorRow_<?php echo $collector['id']; ?>">
-                                    <td><strong><?php echo htmlspecialchars($collector['name'] ?? 'Unknown', ENT_QUOTES, 'UTF-8'); ?></strong>
+                                    <td>
+                                        <strong><?php echo htmlspecialchars($collector['name'] ?? 'Unknown', ENT_QUOTES, 'UTF-8'); ?></strong>
+                                        <?php if ($collector['role'] === 'admin'): ?>
+                                        <span class="status-badge status-warning" style="margin-left: 6px;">Admin</span>
+                                        <?php endif; ?>
                                     </td>
                                     <td class="mobile-hide">
                                         <?php echo htmlspecialchars($collector['username'] ?? 'N/A', ENT_QUOTES, 'UTF-8'); ?>
@@ -2447,13 +2450,11 @@ if ($current_tab == 'debts') {
                                     </td>
                                     <td>
                                         <?php if ($collector['is_active'] == 1): ?>
-                                        <span class="status-badge status-active">
-                                            <i class="fas fa-check-circle"></i> Active
-                                        </span>
+                                        <span class="status-badge status-active"><i class="fas fa-check-circle"></i>
+                                            Active</span>
                                         <?php else: ?>
-                                        <span class="status-badge status-inactive">
-                                            <i class="fas fa-times-circle"></i> Inactive
-                                        </span>
+                                        <span class="status-badge status-inactive"><i class="fas fa-times-circle"></i>
+                                            Inactive</span>
                                         <?php endif; ?>
                                     </td>
                                     <td>
@@ -2462,17 +2463,20 @@ if ($current_tab == 'debts') {
                                                 onclick="viewCollector(<?php echo $collector['id']; ?>)">
                                                 <i class="fas fa-eye"></i> <span class="desktop-only">View</span>
                                             </button>
+
+                                            <?php if ($collector['role'] === 'collector'): ?>
                                             <button
                                                 class="btn btn-toggle <?php echo $collector['is_active'] == 1 ? 'active' : 'inactive'; ?>"
                                                 onclick="toggleCollectorStatus(<?php echo $collector['id']; ?>, <?php echo $collector['is_active']; ?>)">
-                                                <i class="fas fa-power-off"></i> <span class="desktop-only">
-                                                    <?php echo $collector['is_active'] == 1 ? 'Deactivate' : 'Activate'; ?>
-                                                </span>
+                                                <i class="fas fa-power-off"></i>
+                                                <span
+                                                    class="desktop-only"><?php echo $collector['is_active'] == 1 ? 'Deactivate' : 'Activate'; ?></span>
                                             </button>
                                             <button class="btn btn-delete"
                                                 onclick="confirmDelete('collector', <?php echo $collector['id']; ?>, '<?php echo addslashes(htmlspecialchars($collector['name'] ?? 'Unknown', ENT_QUOTES, 'UTF-8')); ?>')">
                                                 <i class="fas fa-trash"></i> <span class="desktop-only">Delete</span>
                                             </button>
+                                            <?php endif; ?>
                                         </div>
                                     </td>
                                 </tr>
