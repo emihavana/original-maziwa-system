@@ -1119,23 +1119,24 @@ if ($view_collector_id > 0) {
         $collector_stmt->close();
     }
 
-    $collector_daily_sql = "SELECT 
-                            DATE(collection_date) as collection_day,
-                            SUM(qty) as daily_total,
-                            COUNT(DISTINCT farmer_id) as farmers_count
-                           FROM milk_collections
-                           WHERE collector_id = ?
-                           AND DATE_FORMAT(collection_date, '%Y-%m') = ?
-                           GROUP BY DATE(collection_date)
-                           ORDER BY collection_date DESC";
-    $collector_daily_stmt = $conn->prepare($collector_daily_sql);
-    if ($collector_daily_stmt) {
-        $collector_daily_stmt->bind_param("is", $view_collector_id, $current_month);
-        $collector_daily_stmt->execute();
-        $collector_daily_history = $collector_daily_stmt->get_result();
-        $collector_daily_stmt->close();
-    }
-}
+   $collector_daily_sql = "SELECT 
+                            DATE(collection_date) AS collection_day,
+                            SUM(qty) AS daily_total,
+                            COUNT(DISTINCT farmer_id) AS farmers_count
+                        FROM milk_collections
+                        WHERE collector_id = ?
+                        AND DATE_FORMAT(collection_date, '%Y-%m') = ?
+                        GROUP BY DATE(collection_date)
+                        ORDER BY collection_day DESC";
+
+$collector_daily_stmt = $conn->prepare($collector_daily_sql);
+
+if ($collector_daily_stmt) {
+    $collector_daily_stmt->bind_param("is", $view_collector_id, $current_month);
+    $collector_daily_stmt->execute();
+    $collector_daily_history = $collector_daily_stmt->get_result();
+    $collector_daily_stmt->close();
+}}
 
 $first_day_of_month = date('Y-m-01');
 $last_day_of_month = date('Y-m-t');
