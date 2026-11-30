@@ -2554,12 +2554,10 @@ if ($current_tab == 'debts') {
                                     </span>
                                 </td>
                                 <td>
-                                    <div class="action-buttons">
-                                        <button class="btn btn-delete"
-                                            onclick="confirmDelete('route', <?php echo $route['id']; ?>, <?php echo json_encode($route['name']); ?>)">
-                                            <i class="fas fa-trash"></i> Delete
-                                        </button>
-                                    </div>
+                                    <button class="btn btn-delete"
+                                        onclick="confirmDelete('route', <?php echo $route['id']; ?>, <?php echo htmlspecialchars(json_encode($route['name']), ENT_QUOTES, 'UTF-8'); ?>)">
+                                        <i class="fas fa-trash"></i> Delete
+                                    </button>
                                 </td>
                             </tr>
                             <?php endforeach; ?>
