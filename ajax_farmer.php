@@ -82,13 +82,7 @@ if ($phone !== null) {
         exit;
     }
 }
-
-        if (empty($name) || $route_id <= 0) {
-            echo json_encode(['success' => false, 'message' => 'Farmer Name and Route are required']);
-            exit;
-        }
-
-        // Check duplicate phone
+ // Check duplicate phone
         if (!empty($phone)) {
             $check_sql = "SELECT id FROM farmers WHERE phone = ?";
             $check_stmt = $conn->prepare($check_sql);
@@ -210,66 +204,62 @@ if ($phone !== null) {
         }
         $stmt->close();
         break;
+case 'delete':
+    // Delete a farmer only if they have no milk in the last 2 months
+    $farmer_id = intval($_POST['farmer_id'] ?? 0);
+    if ($farmer_id <= 0) {
+        echo json_encode(['success' => false, 'message' => 'Invalid farmer ID']);
+        exit;
+    }
 
-    case 'delete':
-        // Delete farmer (only if no recent collections)
-        $farmer_id = intval($_POST['farmer_id'] ?? 0);
-        if ($farmer_id <= 0) {
-            echo json_encode(['success' => false, 'message' => 'Invalid farmer ID']);
+    $months_back = 2;
+    $cutoff_date = date('Y-m-01', strtotime("-{$months_back} months"));
+    $today = date('Y-m-d');
+
+    try {
+        // 1. Block if there is recent milk
+        $stmt = $conn->prepare("SELECT COUNT(*) AS count FROM milk_collections
+                                WHERE farmer_id = ? AND collection_date BETWEEN ? AND ?");
+        $stmt->bind_param("iss", $farmer_id, $cutoff_date, $today);
+        $stmt->execute();
+        $recent = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if ($recent['count'] > 0) {
+            echo json_encode([
+                'success' => false,
+                'message' => "Cannot delete farmer with milk collections in the last {$months_back} months"
+            ]);
             exit;
         }
 
-        // Check if farmer can be deleted (no milk in last 3 months)
-        $three_months_ago = date('Y-m-01', strtotime('-3 months'));
-        $today = date('Y-m-d');
-        $check_sql = "SELECT COUNT(*) as count FROM milk_collections WHERE farmer_id = ? AND collection_date BETWEEN ? AND ?";
-        $check_stmt = $conn->prepare($check_sql);
-        if (!$check_stmt) {
-            echo json_encode(['success' => false, 'message' => 'Database error']);
-            exit;
-        }
-        $check_stmt->bind_param("iss", $farmer_id, $three_months_ago, $today);
-        $check_stmt->execute();
-        $result = $check_stmt->get_result()->fetch_assoc();
-        $check_stmt->close();
+        // 2. Delete the farmer and their old records together (all or nothing)
+        $conn->begin_transaction();
 
-        if ($result['count'] > 0) {
-            echo json_encode(['success' => false, 'message' => 'Cannot delete farmer with milk collections in the last 3 months']);
-            exit;
+        foreach (['farmer_debt_transactions', 'milk_collections'] as $table) {
+            $stmt = $conn->prepare("DELETE FROM `{$table}` WHERE farmer_id = ?");
+            $stmt->bind_param("i", $farmer_id);
+            $stmt->execute();
+            $stmt->close();
         }
 
-        // Also check if farmer has any collections at all (optional)
-        $check_sql = "SELECT COUNT(*) as count FROM milk_collections WHERE farmer_id = ?";
-        $check_stmt = $conn->prepare($check_sql);
-        $check_stmt->bind_param("i", $farmer_id);
-        $check_stmt->execute();
-        $result_all = $check_stmt->get_result()->fetch_assoc();
-        $check_stmt->close();
+        $stmt = $conn->prepare("DELETE FROM farmers WHERE id = ?");
+        $stmt->bind_param("i", $farmer_id);
+        $stmt->execute();
+        $deleted = $stmt->affected_rows;
+        $stmt->close();
 
-        if ($result_all['count'] > 0) {
-            echo json_encode(['success' => false, 'message' => 'Farmer has milk collections and cannot be deleted']);
-            exit;
-        }
+        $conn->commit();
 
-        // Proceed with deletion
-        $delete_sql = "DELETE FROM farmers WHERE id = ?";
-        $delete_stmt = $conn->prepare($delete_sql);
-        if (!$delete_stmt) {
-            echo json_encode(['success' => false, 'message' => 'Database error']);
-            exit;
-        }
-        $delete_stmt->bind_param("i", $farmer_id);
-        if ($delete_stmt->execute()) {
-            if ($delete_stmt->affected_rows > 0) {
-                echo json_encode(['success' => true, 'message' => 'Farmer deleted successfully']);
-            } else {
-                echo json_encode(['success' => false, 'message' => 'Farmer not found']);
-            }
-        } else {
-            echo json_encode(['success' => false, 'message' => 'Error deleting farmer']);
-        }
-        $delete_stmt->close();
-        break;
+        echo json_encode($deleted > 0
+            ? ['success' => true, 'message' => 'Farmer deleted successfully']
+            : ['success' => false, 'message' => 'Farmer not found']);
+    } catch (Throwable $e) {
+        $conn->rollback();
+        error_log('Farmer delete failed: ' . $e->getMessage());
+        echo json_encode(['success' => false, 'message' => 'Could not delete farmer. Please try again.']);
+    }
+    break;
 
     case 'view':
         // Get farmer details for editing (or viewing in modal)

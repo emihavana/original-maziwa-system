@@ -1840,6 +1840,14 @@ if ($current_tab == 'debts') {
                     ?>
         </div>
         <?php endif; ?>
+        <!-- Hardcoded admin notice -->
+        <div class="alert alert-warning" style="display:flex; align-items:flex-start; gap:10px;">
+            <i class="fas fa-bullhorn" style="margin-top:3px;"></i>
+            <div>
+                <strong>Notice:</strong> Your hosting package ends on 31st Dec please contact EMILLIO for more
+                info.
+            </div>
+        </div>
 
         <div class="mobile-download-helper" id="mobileDownloadHelper" style="display: none;">
             <i class="fas fa-file-download"></i>
