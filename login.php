@@ -86,6 +86,11 @@ $is_locked = false;
 $lock_time_remaining = 0;
 $lock_end_time = 0;
 
+// Christmas decorations: shown 1 Dec to 5 Jan (add ?xmas=1 to the URL to preview any time)
+$xmas_month = (int) date('n');
+$xmas_day = (int) date('j');
+$show_xmas = $xmas_month === 12 || ($xmas_month === 1 && $xmas_day <= 5) || isset($_GET['xmas']);
+
 // ====================
 // 5. CHECK LOCKOUT STATUS
 // ====================
@@ -212,6 +217,9 @@ if (!$is_locked && isset($_SESSION[$attempts_key]) && $_SESSION[$attempts_key]['
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <title>Milk Collection System - Login</title>
     <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="favicon.ico/ICON SG.png">
+    <link rel="apple-touch-icon" href="favicon.ico/ICON SG.png">
     <style>
     * {
         margin: 0;
@@ -445,19 +453,20 @@ if (!$is_locked && isset($_SESSION[$attempts_key]) && $_SESSION[$attempts_key]['
 
     /* Green Theme Button - matches reference but green */
     .green-theme-btn {
-        display: inline-block;
         background: linear-gradient(135deg, #2ecc71, #27ae60);
         color: white;
-        text-decoration: none;
-        padding: 0.6rem 1.25rem;
-        border-radius: 2rem;
-        font-weight: 600;
-        font-size: 0.9rem;
-        margin-bottom: 1rem;
-        transition: all 0.2s ease;
-        box-shadow: 0 2px 8px rgba(46, 204, 113, 0.3);
         border: none;
+        padding: 0.75rem;
+        border-radius: 0.5rem;
+        font-size: 1rem;
+        font-weight: 600;
         cursor: pointer;
+        width: 100%;
+        transition: all 0.2s ease;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 0.5rem;
     }
 
     .green-theme-btn:hover {
@@ -494,10 +503,253 @@ if (!$is_locked && isset($_SESSION[$attempts_key]) && $_SESSION[$attempts_key]['
             font-size: 2rem;
         }
     }
+
+    /* ====================
+       Christmas decorations
+       ==================== */
+
+    /* Keeps the login card above the bubbles */
+    .login-container {
+        position: relative;
+        z-index: 1;
+    }
+
+    /* Draped string lights across the top (never blocks clicks) */
+    .xmas-garland {
+        --swag-h: clamp(12px, 1.1vw, 22px);
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        display: flex;
+        z-index: 5;
+        pointer-events: none;
+    }
+
+    .xmas-swag {
+        position: relative;
+        flex: 1;
+        height: var(--swag-h);
+        border-bottom: 2px solid rgba(34, 120, 60, 0.75);
+        border-radius: 0 0 50% 50% / 0 0 100% 100%;
+    }
+
+    .xmas-bulb {
+        position: absolute;
+        width: 7px;
+        height: 10px;
+        border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+        box-shadow: 0 0 8px 1px currentColor;
+        transform: translateX(-50%);
+        animation: xmas-twinkle 1.8s ease-in-out infinite;
+    }
+
+    .xmas-bulb-l {
+        left: 18%;
+        bottom: calc(var(--swag-h) * 0.232 - 7px);
+    }
+
+    .xmas-bulb-m {
+        left: 50%;
+        bottom: -8px;
+    }
+
+    .xmas-bulb-r {
+        left: 82%;
+        bottom: calc(var(--swag-h) * 0.232 - 7px);
+    }
+
+    .xmas-bulb.c0 {
+        color: #ef4444;
+        background: #ef4444;
+    }
+
+    .xmas-bulb.c1 {
+        color: #fbbf24;
+        background: #fbbf24;
+    }
+
+    .xmas-bulb.c2 {
+        color: #22c55e;
+        background: #22c55e;
+    }
+
+    .xmas-bulb.c3 {
+        color: #3b82f6;
+        background: #3b82f6;
+    }
+
+    .xmas-swag:nth-child(4n + 2) .xmas-bulb {
+        animation-delay: 0.45s;
+    }
+
+    .xmas-swag:nth-child(4n + 3) .xmas-bulb {
+        animation-delay: 0.9s;
+    }
+
+    .xmas-swag:nth-child(4n + 4) .xmas-bulb {
+        animation-delay: 1.35s;
+    }
+
+    @keyframes xmas-twinkle {
+
+        0%,
+        100% {
+            opacity: 1;
+        }
+
+        50% {
+            opacity: 0.35;
+        }
+    }
+
+    /* Bubbles: float up, then burst (behind the login card) */
+    .xmas-bubbles {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        z-index: 0;
+        pointer-events: none;
+    }
+
+    .xmas-bubble {
+        position: absolute;
+    }
+
+    /* Each bubble gets a festive colour through --c (r, g, b) */
+    .xmas-bubble i {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        border: 1.5px solid rgba(var(--c), 0.85);
+        background: radial-gradient(circle at 30% 28%,
+                rgba(255, 255, 255, 0.95) 0 7%,
+                rgba(var(--c), 0.35) 30%,
+                rgba(var(--c), 0.3) 62%,
+                rgba(var(--c), 0.6) 100%);
+        box-shadow: inset 0 0 10px rgba(var(--c), 0.5), 0 0 10px rgba(var(--c), 0.35);
+    }
+
+    /* Snowflake or star inside the bubble */
+    .xmas-bubble svg {
+        width: 52%;
+        height: 52%;
+        opacity: 0.9;
+    }
+
+    .xmas-ring,
+    .xmas-drop {
+        position: absolute;
+        pointer-events: none;
+    }
+
+    .xmas-ring {
+        inset: 0;
+        border-radius: 50%;
+        border: 2px solid rgba(var(--c), 0.95);
+    }
+
+    #install-pwa-btn {
+        position: fixed;
+        bottom: 24px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 9999;
+
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+
+        min-width: 170px;
+        padding: 12px 22px;
+        border: none;
+        border-radius: 999px;
+
+        background: #0f766e;
+        color: #ffffff;
+        font-size: 0.95rem;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+
+        cursor: pointer;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+        transition: background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+    }
+
+    #install-pwa-btn:hover {
+        background: #0d625b;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+    }
+
+    #install-pwa-btn:active {
+        transform: translateX(-50%) scale(0.96);
+    }
+
+    #install-pwa-btn[hidden] {
+        display: none !important;
+    }
+
+    .xmas-drop {
+        left: 50%;
+        top: 50%;
+        width: 4px;
+        height: 4px;
+        margin: -2px 0 0 -2px;
+        border-radius: 50%;
+        background: rgba(var(--c), 0.95);
+    }
+
+    .xmas-drop.gold {
+        background: #fde68a;
+        box-shadow: 0 0 4px #fde68a;
+    }
+
+    .xmas-ring {
+        inset: 0;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.85);
+    }
+
+    .xmas-drop {
+        left: 50%;
+        top: 50%;
+        width: 4px;
+        height: 4px;
+        margin: -2px 0 0 -2px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.9);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .xmas-bulb {
+            animation: none;
+        }
+
+        .xmas-bubbles {
+            display: none;
+        }
+    }
     </style>
 </head>
 
 <body>
+    <?php if ($show_xmas): ?>
+    <!-- Christmas: bursting bubbles (behind the card) and draped lights (top edge) -->
+    <div class="xmas-bubbles" id="xmasBubbles" aria-hidden="true"></div>
+    <div class="xmas-garland" aria-hidden="true">
+        <?php for ($i = 0; $i < 18; $i++): ?>
+        <div class="xmas-swag">
+            <span class="xmas-bulb xmas-bulb-l c<?php echo ($i * 3) % 4; ?>"></span>
+            <span class="xmas-bulb xmas-bulb-m c<?php echo ($i * 3 + 1) % 4; ?>"></span>
+            <span class="xmas-bulb xmas-bulb-r c<?php echo ($i * 3 + 2) % 4; ?>"></span>
+        </div>
+        <?php endfor; ?>
+    </div>
+    <?php endif; ?>
+
     <div class="login-container">
         <div class="login-header">
             <h1 class="heading-with-icon">
@@ -652,6 +904,162 @@ if (!$is_locked && isset($_SESSION[$attempts_key]) && $_SESSION[$attempts_key]['
     }
 
     lucide.createIcons();
+    </script>
+
+    <?php if ($show_xmas): ?>
+    <!-- Christmas: bubbles float up, then burst with a ring and tiny droplets -->
+    <script>
+    (function() {
+        var box = document.getElementById('xmasBubbles');
+        if (!box || !box.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+        var MAX_BUBBLES = 14;
+
+        // red, gold, green, blue, pink
+        var THEMES = ['239,68,68', '251,191,36', '34,197,94', '96,165,250', '244,114,182'];
+
+        var snowflakeArms = '';
+        for (var a = 0; a < 360; a += 60) {
+            snowflakeArms += '<g transform="rotate(' + a +
+                ' 12 12)"><path d="M12 12V2M9.6 4.4L12 6.8L14.4 4.4"/></g>';
+        }
+        var SNOWFLAKE =
+            '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+            snowflakeArms + '</svg>';
+        var STAR =
+            '<svg viewBox="0 0 24 24" fill="#fff"><polygon points="12,2 14.47,8.6 21.5,8.9 16,13.3 17.9,20.1 12,16.2 6.1,20.1 8,13.3 2.5,8.9 9.53,8.6"/></svg>';
+        var GLYPHS = [SNOWFLAKE, STAR, ''];
+
+        function spawn() {
+            if (document.hidden || box.children.length >= MAX_BUBBLES) return;
+
+            var size = 18 + Math.random() * 34;
+            var rise = window.innerHeight * (0.35 + Math.random() * 0.55);
+            var drift = Math.random() * 80 - 40;
+
+            var bubble = document.createElement('span');
+            bubble.className = 'xmas-bubble';
+            bubble.style.width = size + 'px';
+            bubble.style.height = size + 'px';
+            bubble.style.left = (Math.random() * 100) + '%';
+            bubble.style.top = '100%';
+            bubble.style.setProperty('--c', THEMES[Math.floor(Math.random() * THEMES.length)]);
+            bubble.innerHTML = '<i>' + (size > 26 ? GLYPHS[Math.floor(Math.random() * GLYPHS.length)] : '') +
+                '</i>';
+            box.appendChild(bubble);
+
+            var floating = bubble.animate([{
+                    transform: 'translate(0, 0)'
+                },
+                {
+                    transform: 'translate(' + drift + 'px, -' + rise + 'px)'
+                }
+            ], {
+                duration: 4000 + Math.random() * 4000,
+                easing: 'ease-out',
+                fill: 'forwards'
+            });
+
+            floating.onfinish = function() {
+                burst(bubble, size);
+            };
+        }
+
+        function burst(bubble, size) {
+            var body = bubble.firstChild;
+            var ring = document.createElement('b');
+            ring.className = 'xmas-ring';
+            bubble.appendChild(ring);
+
+            body.animate([{
+                    transform: 'scale(1)',
+                    opacity: 1
+                },
+                {
+                    transform: 'scale(1.35)',
+                    opacity: 0
+                }
+            ], {
+                duration: 220,
+                easing: 'ease-out',
+                fill: 'forwards'
+            });
+
+            ring.animate([{
+                    transform: 'scale(0.9)',
+                    opacity: 0.9
+                },
+                {
+                    transform: 'scale(1.9)',
+                    opacity: 0
+                }
+            ], {
+                duration: 380,
+                easing: 'ease-out',
+                fill: 'forwards'
+            });
+
+            // Coloured droplets, with a few gold sparkles mixed in
+            for (var k = 0; k < 10; k++) {
+                var angle = (k / 10) * Math.PI * 2 + Math.random() * 0.5;
+                var distance = size * (0.8 + Math.random() * 0.7);
+                var drop = document.createElement('b');
+                drop.className = 'xmas-drop' + (k % 3 === 0 ? ' gold' : '');
+                bubble.appendChild(drop);
+                drop.animate([{
+                        transform: 'translate(0, 0) scale(1)',
+                        opacity: 1
+                    },
+                    {
+                        transform: 'translate(' + Math.cos(angle) * distance + 'px, ' + Math.sin(angle) *
+                            distance + 'px) scale(0.3)',
+                        opacity: 0
+                    }
+                ], {
+                    duration: 460,
+                    easing: 'ease-out',
+                    fill: 'forwards'
+                });
+            }
+
+            setTimeout(function() {
+                bubble.remove();
+            }, 500);
+        }
+
+        for (var i = 0; i < 5; i++) setTimeout(spawn, i * 350);
+        setInterval(spawn, 650);
+    })();
+    </script>
+    <?php endif; ?>
+    <button type="button" id="install-pwa-btn" hidden>Install App</button>
+
+    <script>
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js');
+    }
+
+    let deferredPrompt = null;
+    const installBtn = document.getElementById('install-pwa-btn');
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        deferredPrompt = event;
+        if (installBtn) installBtn.hidden = false;
+    });
+
+    installBtn?.addEventListener('click', async () => {
+        if (!deferredPrompt) return;
+        installBtn.hidden = true;
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+    });
+
+    window.addEventListener('appinstalled', () => {
+        deferredPrompt = null;
+        if (installBtn) installBtn.hidden = true;
+    });
     </script>
 </body>
 

@@ -1,0 +1,20 @@
+{
+  "name": "Maziwa Dairy App",
+  "short_name": "Maziwa",
+  "start_url": "index.php",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "favicon.ico/ICON SG.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "favicon.ico/ICON SG.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

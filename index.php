@@ -1210,6 +1210,10 @@ if ($current_tab == 'debts') {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="assets/styles.css">
     <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0f766e">
+    <!-- For iPhone / Safari Home Screen icon -->
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
 
 </head>
 
@@ -4012,6 +4016,11 @@ if ($current_tab == 'debts') {
     document.addEventListener('DOMContentLoaded', () => {
         lucide.createIcons();
     });
+    </script>
+    <script>
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js');
+    }
     </script>
 </body>
 
