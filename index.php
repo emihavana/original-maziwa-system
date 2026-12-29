@@ -1848,7 +1848,7 @@ if ($current_tab == 'debts') {
         <div class="alert alert-warning" style="display:flex; align-items:flex-start; gap:10px;">
             <i class="fas fa-bullhorn" style="margin-top:3px;"></i>
             <div>
-                <strong>Notice:</strong> Your hosting package ends on 31st Dec please contact EMILLIO for more
+                <strong>Notice:</strong> Your hosting package ends on 31st JAN please contact EMILLIO for more
                 info.
             </div>
         </div>
