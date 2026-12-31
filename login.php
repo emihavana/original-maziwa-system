@@ -701,7 +701,8 @@ if (!$is_locked && $_SESSION[$attempts_key]['count'] > 0) {
                 <a href="https://agrovet.emitechsolutions.co.ke/login.php" class="green-theme-btn" target="_blank"
                     rel="noopener noreferrer">Access Agrovet</a>
                 <p class="help-text">Need assistance? Contact your system administrator</p>
-                <p class="copyright">© <?php echo date('Y'); ?> Emitech Solutions. All rights reserved.</p>
+                <p class="copyright">© <?php echo date('Y'); ?> <a href="https://emilliosoftwares.co.ke" target="_blank"
+                        rel="noopener noreferrer" style="color:inherit">Emillio softwares</a>. All rights reserved.</p>
             </div>
         </div>
     </div>
